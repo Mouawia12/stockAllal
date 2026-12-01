@@ -360,7 +360,11 @@ class ReportsTest extends TestCase
         // sur papier : la commande pour l'autre branche, l'article et la quantite a demander, qu'on corrige avant d'imprimer
         foreach (['Rotation calculée sur les 90 derniers jours', 'DISJONCTEUR 16A', e(__('reports.print.order_note', [], 'fr')),
             '<td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.$oran->id.'|HOT1" data-suggested="5">5</b></td>',
-            'data-order="'.$oran->id.'|REG1" data-suggested="2">2</b>', 'sessionStorage'] as $text) {
+            'data-order="'.$oran->id.'|REG1" data-suggested="2">2</b>', 'sessionStorage',
+            // a l'ecran seulement : combien en tient un carton (gardee sur le poste), la quantite passe a des cartons entiers
+            '<th class="n carton noprint">Qté / carton</th>',
+            '<td class="n carton noprint"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="HOT1"></b><span class="times"></span></td><td class="n order">',
+            "'carton:' + key", 'Math.ceil(line.base / per'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
         $head = substr($html, strpos($html, '<table class="grid">'), strpos($html, '</thead>') - strpos($html, '<table class="grid">'));
@@ -378,7 +382,7 @@ class ReportsTest extends TestCase
         $owner->branches()->attach($all);
         $this->assertStringContainsString(e(__('reports.cols.branch')), $this->actingAs($owner)->get('/dashboard/reports/recommended')->assertOk()->getContent());
         $html = $this->actingAs($owner)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="4"><span class="group-in"><bdi>Oran<\/bdi><\/span><\/th><\/tr>.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
+        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="5"><span class="group-in"><bdi>Oran<\/bdi><\/span><\/th><\/tr>.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
         $this->assertStringNotContainsString('>Succursale<', $html);
 
         // un compte qui ne voit le stock d'aucune autre branche : pas d'onglet, et la page dit pourquoi
@@ -387,6 +391,62 @@ class ReportsTest extends TestCase
         $html = $this->actingAs($karim)->get('/dashboard/reports/recommended')->assertOk()->getContent();
         $this->assertStringContainsString(e(__('reports.alone')), $html);
         $this->assertStringNotContainsString('DISJONCTEUR', $html);
+    }
+
+    public function test_the_recommended_items_can_come_from_one_chosen_branch(): void
+    {
+        [$token, $oran] = $this->register('Oran');
+        [, $setif] = $this->register('Setif');
+        [, $blida] = $this->register('Blida');
+        [, $alger] = $this->register('Alger');
+        // a Oran, chaque semaine depuis 13 semaines : le disjoncteur (Setif 5, Blida 3) et le roulement (Setif 30 seulement)
+        foreach (['HOT1' => ['DISJONCTEUR 16A', 5, 3], 'REG1' => ['ROULEMENT 6204', 30, 0]] as $code => [$name, $atSetif, $atBlida]) {
+            $this->stock($oran, $code, $name, 0);
+            $this->stock($setif, $code, $name, $atSetif);
+            $this->stock($blida, $code, $name, $atBlida);
+            $this->stock($alger, $code, $name, 500);
+        }
+        $days = [];
+        $number = 700;
+        foreach (range(0, 84, 7) as $ago) {
+            foreach (['HOT1', 'REG1'] as $code) {
+                $days[now()->subDays($ago)->toDateString()][] = $this->bon(++$number, '10:00:00', 'C001', [['code' => $code, 'qty' => 1, 'price' => 10, 'total' => 10, 'position' => 1]]);
+            }
+        }
+        $this->send($token, 'sales', $days);
+        BranchAccess::set($oran->id, 'stock', [$setif->id, $blida->id], [$oran->id, $setif->id, $blida->id, $alger->id]);
+        $karim = $this->boss($oran);
+
+        // la liste : toutes les branches qu'il voit, sauf la sienne (c'est elle qui manque), jamais Alger
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<select name="source"[^>]*>\s*<option value="">'.preg_quote(e(__('reports.source_all')), '/').'<\/option>'
+            .'\s*<option value="'.$blida->id.'"\s*>Blida<\/option>\s*<option value="'.$setif->id.'"\s*>Setif<\/option>\s*<\/select>/', $html);
+        $this->assertStringNotContainsString('Alger', $html);
+        foreach (['DISJONCTEUR 16A', 'ROULEMENT 6204'] as $item) {
+            $this->assertStringContainsString($item, $html);
+        }
+
+        // de Blida : seulement ce qu'elle a, elle seule comme "ailleurs", la quantite limitee a ses 3
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended?source='.$blida->id)->assertOk()->getContent();
+        $table = substr($html, strpos($html, '<table class="list rep">'));
+        $this->assertStringContainsString('DISJONCTEUR 16A', $table);
+        $this->assertStringNotContainsString('ROULEMENT 6204', $table);
+        $this->assertStringNotContainsString('Setif</bdi>', $table);
+        $this->assertMatchesRegularExpression('/<b class="num">3<\/b>.*?Blida/s', $table);
+        $this->assertMatchesRegularExpression('/<option value="'.$blida->id.'"\s*selected\s*>Blida/', $html);
+        // les liens (filtres, tri, impression, export) la gardent ; la commande imprimee dit d'ou vient la marchandise
+        $this->assertStringContainsString('recommended/print?source='.$blida->id, $html);
+        $print = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print?source='.$blida->id)->assertOk()->getContent();
+        $this->assertStringContainsString('Marchandise de : Blida', $print);
+        $this->assertStringContainsString('data-suggested="3">3</b>', $print);
+        $this->assertStringNotContainsString('ROULEMENT', $print);
+
+        // de Setif : les deux ; une branche qu'il ne voit pas est ignoree (toutes)
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended?source='.$setif->id)->assertOk()->getContent();
+        $this->assertLessThan(strpos($html, 'ROULEMENT 6204'), strpos($html, 'DISJONCTEUR 16A'));
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended?source='.$alger->id)->assertOk()->getContent();
+        $this->assertStringContainsString('Blida</bdi>', $html);
+        $this->assertStringNotContainsString('Alger', $html);
     }
 
     public function test_customers_suppliers_their_debts_days_and_sellers(): void

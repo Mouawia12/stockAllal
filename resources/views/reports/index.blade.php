@@ -57,6 +57,10 @@
     .dates input[type=date] { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
     .dates button { padding: 4px 12px; }
     .note { margin: 0 0 12px; }
+    .source { margin: 0; }
+    .source label { display: inline-flex; align-items: center; gap: 8px; }
+    .source select { font: inherit; font-size: 13.5px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--card); color: var(--text); cursor: pointer; }
+    .source select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
     .tile { display: flex; flex-direction: column; gap: 2px; }
@@ -218,6 +222,24 @@
                    @class(['chip', 'on' => $days === $d]) @if ($days === $d) aria-current="true" @endif>{{ __('reports.days_n', ['count' => $d]) }}</a>
             @endforeach
         </nav>
+        @if ($sources->isNotEmpty())
+            {{-- "منصوح بها" : la branche d'ou faire venir la marchandise ; la liste, la quantite a demander et la commande
+                 imprimee ne parlent plus que d'elle --}}
+            <form class="source" method="get" action="{{ route('dashboard.reports', ['report' => $report]) }}">
+                @foreach (array_diff_key($state, ['source' => null, 'page' => null]) as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
+                <label><span class="label">{{ $R['source'] }}</span>
+                    <select name="source" onchange="this.form.submit()">
+                        <option value="">{{ $R['source_all'] }}</option>
+                        @foreach ($sources as $b)
+                            <option value="{{ $b->id }}" @selected($source?->id === $b->id)>{{ $b->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <noscript><button type="submit">{{ $R['apply'] }}</button></noscript>
+            </form>
+        @endif
     @else
         <span class="label">{{ $R['now'] }}</span>
     @endif

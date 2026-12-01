@@ -439,7 +439,7 @@ final class Reports
     public static function data(string $report, array $c): array
     {
         $key = 'report:'.$report.':'.md5(json_encode([$c['ids'], $c['stock_ids'], $c['shelf_ids'], $c['from'], $c['to'], $c['today'],
-            $c['sale'], $c['buy'], $c['days'], $c['unit'], $c['else_ids'], $c['else_sales']])).ExerciseScope::cacheKey();
+            $c['sale'], $c['buy'], $c['days'], $c['unit'], $c['else_ids'], $c['else_sales'], $c['source'] ?? null])).ExerciseScope::cacheKey();
         $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
@@ -1022,7 +1022,8 @@ final class Reports
      * "منصوح بها" : ce qui est epuise dans la branche (0 ou negatif), qu'une autre branche dont le compte voit le stock a,
      * et qui se vend vraiment dans la branche : une demande reguliere, pas une vente isolee. Mesure sur les $c['days']
      * derniers jours ($c['from'] a $c['to']) par l'indice de mouvement (MOVE_WEIGHTS) ; le rythme mensuel dit combien il
-     * en part en 30 jours. Le plus demande d'abord.
+     * en part en 30 jours. Le plus demande d'abord. $c['source'] : seulement ce qu'a cette branche-la (la commande qu'on
+     * lui envoie), la quantite a demander limitee a son stock.
      */
     private static function recommended(array $c): array
     {
@@ -1101,6 +1102,15 @@ final class Reports
             return ['rows' => [], 'tiles' => []];
         }
         $rows = array_values(array_filter(self::elsewhere($c, $rows), fn (array $r) => $r['else'] !== []));
+        // une branche choisie pour fournir ($c['source']) : seulement ce qu'elle a, et seulement elle comme "ailleurs"
+        // (sa quantite, et la limite de ce qu'on lui demande) ; ce qui lui manque a elle n'est pas de cette commande
+        if (($c['source'] ?? null) !== null) {
+            $rows = array_values(array_filter(array_map(function (array $r) use ($c): ?array {
+                $there = array_values(array_filter($r['else'], fn (array $e) => $e['branch_id'] === $c['source']));
+
+                return $there === [] || $r['branch_id'] === $c['source'] ? null : ['else' => $there, 'else_qty' => $there[0]['stock']] + $r;
+            }, $rows)));
+        }
         // la quantite a demander : ce qui s'en vend en 30 jours, arrondi au-dessus (au moins 1), jamais plus que ce que
         // les autres branches en ont
         foreach ($rows as &$r) {

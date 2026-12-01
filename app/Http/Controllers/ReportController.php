@@ -193,6 +193,12 @@ class ReportController extends Controller
         // "منصوح بها" mesure la demande sur les ?days= derniers jours, jusqu'a aujourd'hui (pas la periode des autres)
         $from = $report === 'recommended' ? $now->copy()->subDays($days - 1)->toDateString() : $window['from'];
         $to = $report === 'recommended' ? $now->toDateString() : $window['to'];
+        // "منصوح بها" : la branche d'ou l'on fait venir la marchandise (?source=), parmi celles dont le compte voit le stock,
+        // sauf la branche du rapport quand il n'y en a qu'une (c'est elle qui manque) ; une autre valeur est ignoree
+        $selected = BranchScope::selected($request);
+        $short = $scope->count() === 1 ? $scope->first()->id : null;
+        $sources = $report === 'recommended' ? $others->reject(fn (Branch $b) => $b->id === $short)->values() : collect();
+        $source = $sources->firstWhere('id', (int) $request->query('source'));
 
         $c = [
             'ids' => $ready->pluck('id')->all(),
@@ -209,6 +215,7 @@ class ReportController extends Controller
             'several' => $scope->count() > 1,
             'days' => $days,
             'unit' => $unit,
+            'source' => $source?->id,
         ];
         $columns = Reports::columns($report, $c);
         $byKey = collect($columns)->keyBy('key');
@@ -290,7 +297,9 @@ class ReportController extends Controller
             'others' => $others->keyBy('id'),
             'scope' => $scope,
             'several' => $c['several'],
-            'selected' => BranchScope::selected($request),
+            'selected' => $selected,
+            'sources' => $sources,
+            'source' => $source,
             'branches' => $branches->count(),
             'outdated' => $report === 'stock' ? collect() : $branches->reject(fn (Branch $b) => $b->agentSupports('documents'))->pluck('name')->values(),
             // le compte voit les ventes de ces branches, mais le stock d'aucune : le rapport n'a rien a dire
@@ -317,6 +326,7 @@ class ReportController extends Controller
             // ce que les liens gardent : la periode (ou les jours du stock dormant), puis filtre, tri et recherche
             'periodState' => array_filter(($periodic ? $window['query'] : []) + [
                 'days' => $dayChoices !== [] && $days !== Reports::DEFAULT_DAYS ? (string) $days : null,
+                'source' => $source ? (string) $source->id : null,
                 'unit' => $report === 'days' ? $askedUnit : null,
             ]),
             'listState' => array_filter([

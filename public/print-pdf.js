@@ -80,13 +80,22 @@
 `;
     }
 
+    // les largeurs des colonnes, d'apres la ligne la plus complete ; une colonne cachee (.noprint : une case qui ne sert
+    // qu'a l'ecran) n'en est pas une, et une cellule qui s'etendait dessus est ramenee aux colonnes du papier
     function measureTable(table) {
+        const shown = cell => getComputedStyle(cell).display !== 'none';
         let best = null;
         for (const row of table.rows) {
-            if ([...row.cells].some(c => c.colSpan > 1)) continue;
-            if (!best || row.cells.length > best.cells.length) best = row;
+            const cells = [...row.cells].filter(shown);
+            if (cells.some(c => c.colSpan > 1)) continue;
+            if (!best || cells.length > best.length) best = cells;
         }
-        return {width: table.getBoundingClientRect().width, cols: best ? [...best.cells].map(c => c.getBoundingClientRect().width) : null};
+        if (best) {
+            for (const row of table.rows) {
+                for (const cell of row.cells) if (cell.colSpan > best.length) cell.colSpan = best.length;
+            }
+        }
+        return {width: table.getBoundingClientRect().width, cols: best ? best.map(c => c.getBoundingClientRect().width) : null};
     }
 
     // la coquille d'un conteneur sur une nouvelle feuille : un tableau garde son en-tete et ses largeurs

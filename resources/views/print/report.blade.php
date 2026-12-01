@@ -63,8 +63,10 @@
                 'text' => '<td><bdi>'.e($v ?? $R['unknown']).'</bdi></td>',
                 'class' => '<td>'.e($v ? strtoupper($v) : '').'</td>',
                 'weeks' => '<td class="n"><span class="num">'.e($v.' / '.($r['of'] ?? '')).'</span></td>',
-                // la quantite a demander, corrigee a la main avant d'imprimer (le script en bas de page)
-                'order' => '<td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.e($r['branch_id'].'|'.$r['key'])
+                // la quantite a demander, corrigee a la main avant d'imprimer (le script en bas de page), et avant elle, a
+                // l'ecran seulement (noprint), combien en tient un carton : la quantite passe alors a des cartons entiers
+                'order' => '<td class="n carton noprint"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="'.e($r['key']).'"></b>'
+                    .'<span class="times"></span></td><td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.e($r['branch_id'].'|'.$r['key'])
                     .'" data-suggested="'.e($qty($v)).'">'.e($qty($v)).'</b></td>',
                 default => '<td class="n">'.($col['strong'] ? '<b class="num">' : '<span class="num">').e($write($col, $v)).($col['strong'] ? '</b>' : '</span>').'</td>',
             };
@@ -78,7 +80,7 @@
     $groups = $byBranch
         ? $rows->groupBy('branch_id')->sortBy(fn ($group, $id) => mb_strtolower($names[$id] ?? ''))
         : collect([0 => $rows]);
-    $span = 1 + collect($printed)->sum(fn (array $col) => in_array($col['type'], ['item', 'partner'], true) ? 2 : 1);
+    $span = 1 + collect($printed)->sum(fn (array $col) => match ($col['type']) { 'item', 'partner', 'order' => 2, default => 1 });
     $filterName =$filter === ($filters[0] ?? 'all') ? null : ($R['filters_of'][$report][$filter] ?? $R['filters'][$filter]);
 @endphp
 
@@ -95,6 +97,13 @@
         main.sheet td.order b[contenteditable] { display: inline-block; min-width: 16mm; padding: 0 1.5mm; border: 1px dashed #7d9aa6; border-radius: 3px; background: #f1f7f9; cursor: text; text-align: end; }
         main.sheet td.order b[contenteditable]:focus { outline: 2px solid var(--tool); outline-offset: 1px; background: #fff; }
         main.sheet td.order b.changed { border-style: solid; border-color: var(--tool); }
+        main.sheet td.carton { width: 22mm; white-space: nowrap; }
+        main.sheet td.carton b[contenteditable] { display: inline-block; min-width: 11mm; padding: 0 1.5mm; border: 1px dashed #b3c2c8; border-radius: 3px; background: #fafcfd; color: #3d4d55; cursor: text; text-align: end; }
+        main.sheet td.carton b[contenteditable]:empty::before { content: "—"; color: #a3b0b5; }
+        main.sheet td.carton b[contenteditable]:focus { outline: 2px solid var(--tool); outline-offset: 1px; background: #fff; }
+        main.sheet td.carton b[contenteditable]:focus:empty::before { content: ""; }
+        main.sheet td.carton .times { display: inline-block; min-width: 8mm; margin-inline-start: 1.5mm; color: #5b6975; font-size: .9em; direction: ltr; unicode-bidi: isolate; text-align: start; }
+        main.sheet th.carton { color: #5b6975; font-weight: 500; }
         main.sheet tr.noprint td { opacity: .4; }
         main.sheet tr.noprint td:not(.order) { text-decoration: line-through; }
     }
@@ -130,6 +139,8 @@
     $periodic ? $windowLabel : __('reports.print.as_of', ['date' => Carbon::parse($today)->format('d/m/Y')]),
     $report === 'dormant' ? __('reports.print.dormant', ['days' => $days]) : null,
     $report === 'recommended' ? __('reports.print.recommended', ['days' => $days]) : null,
+    // la commande : a qui on l'envoie
+    $report === 'recommended' && $source ? __('reports.print.source', ['name' => $source->name]) : null,
     // la commande ("منصوح بها") : ni le nombre de lignes (une quantite a 0 en retire), ni le tri de l'ecran
     $report === 'recommended' ? null : trans_choice('reports.rows', $matched, ['count' => number_format($matched, 0, ',', ' ')]),
     $scope->count() > 1 ? __('print.scope', ['names' => $scope->pluck('name')->join(__('stock.js.list_separator'))]) : ($letter?->print_header ? $letter->name : null),
@@ -161,6 +172,7 @@
                     <th>{{ $R['cols']['code'] }}</th>
                     <th style="width: 100%">{{ $R['cols'][$col['type'] === 'item' ? 'designation' : $col['label']] }}</th>
                 @else
+                    @if ($col['type'] === 'order')<th class="n carton noprint">{{ $R['cols']['carton'] }}</th>@endif
                     <th @class(['n' => $numeric($col)])>{{ $R['cols'][$col['label']] }}</th>
                 @endif
             @endforeach
@@ -201,14 +213,16 @@
 @push('scripts')
 <script>
 (() => {
-    // "منصوح بها" : corriger une quantite avant d'imprimer. Entree / fleches : la quantite suivante ; Echap : celle
-    // proposee. 0 ou vide : la ligne reste a l'ecran (barree) mais ne s'imprime pas. Gardees dans l'onglet (sessionStorage).
-    const cells = [...document.querySelectorAll('td.order b[data-order]')];
-    const store = key => { try { return sessionStorage.getItem('order:' + key); } catch (e) { return null; } };
-    const keep = (key, value) => { try { value === null ? sessionStorage.removeItem('order:' + key) : sessionStorage.setItem('order:' + key, value); } catch (e) {} };
+    // "منصوح بها" : corriger une quantite avant d'imprimer. Entree / fleches : la case du dessous / dessus ; Echap : la
+    // quantite proposee (ou plus de carton). 0 : la ligne reste a l'ecran (barree) mais ne s'imprime pas.
+    // "في الكرتون" (a l'ecran seulement) : la quantite passe au nombre de cartons entiers au-dessus, "× 5" dit combien.
+    // La quantite tapee est gardee dans l'onglet (sessionStorage) ; le carton d'un article, sur ce poste (localStorage) :
+    // c'est une donnee de l'article, la meme a chaque commande.
+    const read = (store, key) => { try { return window[store].getItem(key); } catch (e) { return null; } };
+    const write = (store, key, value) => { try { value === null ? window[store].removeItem(key) : window[store].setItem(key, value); } catch (e) {} };
     // le premier nombre ecrit ("12,5", "12.5") : une lettre collee ou tapee par un clavier qui insere tout d'un coup ne compte pas
     const number = text => {
-        const found = String(text).replace(/\s/g, '').match(/\d+(?:[.,]\d+)?/);
+        const found = String(text ?? '').replace(/\s/g, '').match(/\d+(?:[.,]\d+)?/);
         const v = found ? parseFloat(found[0].replace(',', '.')) : 0;
         return Number.isFinite(v) && v > 0 ? v : 0;
     };
@@ -217,6 +231,10 @@
         const [whole, part] = (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2)).split('.');
         return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (part ? ',' + part : '');
     };
+    const lines = [...document.querySelectorAll('td.order b[data-order]')].map(qty => {
+        const row = qty.closest('tr');
+        return {row, qty, box: row.querySelector('td.carton b[data-carton]'), times: row.querySelector('td.carton .times'), suggested: number(qty.dataset.suggested)};
+    });
     // la numerotation suit les lignes imprimees, groupe par groupe ; un groupe sans ligne ne s'imprime pas
     const renumber = () => {
         let n = 0;
@@ -232,34 +250,45 @@
         }
         close();
     };
-    const apply = (cell, value) => {
-        const v = number(value);
-        const changed = v !== number(cell.dataset.suggested);
-        cell.textContent = v ? show(v) : '0';
-        cell.classList.toggle('changed', changed);
-        cell.closest('tr').classList.toggle('noprint', v === 0);
-        keep(cell.dataset.order, changed ? String(v) : null);
+    // la quantite affichee (et imprimee) : la base (tapee, sinon proposee), en cartons entiers quand on sait le carton
+    const render = line => {
+        const per = number(line.box.textContent);
+        const v = per > 0 && line.base > 0 ? Math.round(Math.ceil(line.base / per - 1e-9) * per * 100) / 100 : line.base;
+        line.qty.textContent = v ? show(v) : '0';
+        line.qty.classList.toggle('changed', v !== line.suggested);
+        line.row.classList.toggle('noprint', v === 0);
+        line.times.textContent = per > 0 && v > 0 ? '× ' + show(v / per) : '';
     };
+    const setBase = (line, value) => {
+        line.base = value;
+        write('sessionStorage', 'order:' + line.qty.dataset.order, value === line.suggested ? null : String(value));
+        render(line);
+    };
+    const setCarton = (key, value) => {
+        write('localStorage', 'carton:' + key, value ? String(value) : null);
+        lines.filter(l => l.box.dataset.carton === key).forEach(l => { l.box.textContent = value ? show(value) : ''; render(l); });
+    };
+    const column = cell => lines.map(l => (cell.dataset.carton !== undefined ? l.box : l.qty));
     const move = (cell, step) => {
-        const next = cells[cells.indexOf(cell) + step];
+        const list = column(cell);
+        const next = list[list.indexOf(cell) + step];
         if (!next) return cell.blur();
         next.focus();
         getSelection().selectAllChildren(next);
     };
-    cells.forEach(cell => {
-        const saved = store(cell.dataset.order);
-        if (saved !== null) apply(cell, saved);
-        cell.addEventListener('focus', () => getSelection().selectAllChildren(cell));
-        cell.addEventListener('blur', () => { apply(cell, cell.textContent); renumber(); });
+    const editable = (cell, done, escape) => {
+        cell.addEventListener('focus', () => { cell.dataset.before = cell.textContent; getSelection().selectAllChildren(cell); });
+        cell.addEventListener('blur', () => { if (cell.textContent !== cell.dataset.before) done(number(cell.textContent)); renumber(); });
         cell.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 move(cell, e.key === 'ArrowUp' ? -1 : 1);
             } else if (e.key === 'Escape') {
-                // Echap ici remet la quantite proposee ; il ne ferme pas la page
+                // Echap ici remet la case ; il ne ferme pas la page
                 e.preventDefault();
                 e.stopPropagation();
-                cell.textContent = cell.dataset.suggested;
+                escape();
+                cell.dataset.before = cell.textContent;
                 cell.blur();
             } else if (e.key.length === 1 && !/[0-9.,]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 e.preventDefault();
@@ -269,6 +298,15 @@
             e.preventDefault();
             document.execCommand('insertText', false, (e.clipboardData.getData('text') || '').replace(/[^0-9.,]/g, ''));
         });
+    };
+    lines.forEach(line => {
+        const saved = read('sessionStorage', 'order:' + line.qty.dataset.order);
+        line.base = saved === null ? line.suggested : number(saved);
+        const per = number(read('localStorage', 'carton:' + line.box.dataset.carton));
+        line.box.textContent = per ? show(per) : '';
+        render(line);
+        editable(line.qty, value => setBase(line, value), () => setBase(line, line.suggested));
+        editable(line.box, value => setCarton(line.box.dataset.carton, value), () => setCarton(line.box.dataset.carton, 0));
     });
     renumber();
 })();
