@@ -5,6 +5,7 @@
     recherche de l'ecran, ses chiffres en haut et ses totaux en bas. Les montants au centime, comme Gescomm. Encre noire :
     une quantite ne porte pas de couleur, une part s'ecrit en %, la classe ABC en lettre. A4 en portrait, avec les
     colonnes les plus utiles ($printed, Reports::printColumns) : l'ecran et le fichier pour Excel les ont toutes.
+    PRINT_BY_BRANCH : pas de colonne branche, les lignes sont groupees sous son nom (chaque groupe numerote depuis 1).
 --}}
 @use('App\Support\Reports')
 @use('Illuminate\Support\Carbon')
@@ -25,8 +26,9 @@
         ? Carbon::parse($key.'-01')->locale($locale)->translatedFormat('F Y')
         : Carbon::parse($key)->locale($locale)->translatedFormat('l d/m/Y');
     $numeric = fn (array $col) => ! in_array($col['type'], ['item', 'partner', 'text', 'branch', 'period', 'class', 'elsewhere'], true);
-    // ou trouver l'article ailleurs : une branche par ligne, "Setif 40", jamais coupee (la page est en portrait)
-    $where = fn (array $r) => collect($r['else'] ?? [])->map(fn (array $e) => '<span><bdi>'.e($others->get($e['branch_id'])?->name ?? '').'</bdi> <span class="num">'.e($qty($e['stock'])).'</span></span>')->join('');
+    // ou trouver l'article ailleurs : une branche par ligne, son nom, des pointilles, et sa quantite en gras au bout
+    // (encre noire : la quantite se voit par sa graisse et sa place, pas par une couleur)
+    $where = fn (array $r) => collect($r['else'] ?? [])->map(fn (array $e) => '<span><bdi>'.e($others->get($e['branch_id'])?->name ?? '').'</bdi><i></i><b class="num">'.e($qty($e['stock'])).'</b></span>')->join('');
     // une valeur ecrite comme sa colonne (les lignes, puis le total)
     $write = fn (array $col, $v) => match ($col['type']) {
         'int', 'score' => $n0($v),
@@ -65,6 +67,12 @@
         return new Illuminate\Support\HtmlString($html);
     };
     $sorted = collect($columns)->firstWhere('key', $sort);
+    // les lignes sous le nom de leur branche (PRINT_BY_BRANCH, plusieurs branches) ; sinon un seul groupe sans titre
+    $byBranch = in_array($report, Reports::PRINT_BY_BRANCH, true) && $several;
+    $groups = $byBranch
+        ? $rows->groupBy('branch_id')->sortBy(fn ($group, $id) => mb_strtolower($names[$id] ?? ''))
+        : collect([0 => $rows]);
+    $span = 1 + collect($printed)->sum(fn (array $col) => in_array($col['type'], ['item', 'partner'], true) ? 2 : 1);
     $filterName =$filter === ($filters[0] ?? 'all') ? null : ($R['filters_of'][$report][$filter] ?? $R['filters'][$filter]);
 @endphp
 
@@ -74,7 +82,12 @@
     table.grid td.k { white-space: nowrap; }
     /* un titre de colonne passe a la ligne plutot que d'elargir la colonne : la page est en portrait */
     table.grid th { white-space: normal; }
-    table.grid td.else > span { display: block; white-space: nowrap; }
+    /* "في فروع أخرى" : nom ........ quantite, une branche par ligne */
+    table.grid td.else { min-width: 46mm; }
+    table.grid td.else > span { display: flex; align-items: baseline; gap: 1.5mm; white-space: nowrap; }
+    table.grid td.else bdi { color: var(--soft); }
+    table.grid td.else i { flex: 1; min-width: 4mm; border-bottom: .6pt dotted #777; }
+    table.grid td.else b { font-size: 1.18em; }
 </style>
 @endpush
 
@@ -134,8 +147,13 @@
         </thead>
         <tbody>
         {{-- chaque ligne d'un seul tenant ($cells), collee au bord : pas de blancs repetes des milliers de fois --}}
-        @foreach ($rows as $r)
+        @foreach ($groups as $branchId => $group)
+            @if ($byBranch)
+                <tr class="group"><th colspan="{{ $span }}"><span class="group-in"><bdi>{{ $names[$branchId] ?? '' }}</bdi><span class="soft">{{ trans_choice('reports.rows', $group->count(), ['count' => number_format($group->count(), 0, ',', ' ')]) }}</span></span></th></tr>
+            @endif
+            @foreach ($group as $r)
 <tr><td class="n soft">{{ $loop->iteration }}</td>{{ $cells($r) }}</tr>
+            @endforeach
         @endforeach
         @if ($totals !== [] && $rows->count() === $matched)
             <tr class="sum">

@@ -99,13 +99,17 @@ final class Reports
         'branches' => ['amount', 'margin', 'p_amount', 'value', 'bons', 'items'],
         'dormant' => ['stock', 'idle', 'value', 'last_sale', 'last_purchase'],
         'reorder' => ['sold', 'stock', 'else_qty', 'alert', 'last_purchase', 'last_sale'],
-        'recommended' => ['score', 'monthly', 'stock', 'else_qty', 'weeks', 'last_sale'],
+        // "منصوح بها" sur papier : ce qui manque et ou le prendre, rien d'autre (demande le 01/12/2026)
+        'recommended' => ['stock', 'else_qty'],
         'stock' => ['stock', 'value', 'retail_value', 'buy', 'retail'],
         'receivable' => ['opening', 'billed', 'paid', 'balance', 'last'],
         'payable' => ['opening', 'billed', 'paid', 'balance', 'last'],
     ];
 
     public const PRINT_MAX = 4;
+
+    /** Sur papier, la branche n'est pas une colonne : les lignes sont groupees sous le nom de leur branche. */
+    public const PRINT_BY_BRANCH = ['recommended'];
 
     /** Classement ABC : les articles qui font ces parts cumulees des ventes sont A, puis B, le reste C. */
     private const ABC = ['a' => 80.0, 'b' => 95.0];
@@ -398,8 +402,10 @@ final class Reports
     {
         $chosen = array_slice(array_values(array_intersect(self::PRINT[$report] ?? [], array_column($columns, 'key'))), 0, self::PRINT_MAX);
 
-        return array_values(array_filter($columns, fn (array $col) => in_array($col['type'], ['item', 'partner', 'branch', 'period', 'text'], true)
-            || in_array($col['key'], $chosen, true)));
+        $byBranch = in_array($report, self::PRINT_BY_BRANCH, true);
+
+        return array_values(array_filter($columns, fn (array $col) => ($col['type'] === 'branch' && ! $byBranch)
+            || in_array($col['type'], ['item', 'partner', 'period', 'text'], true) || in_array($col['key'], $chosen, true)));
     }
 
     /** Le tri d'un rapport quand la page n'en demande pas. */

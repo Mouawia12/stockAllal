@@ -270,7 +270,7 @@ class ReportsTest extends TestCase
 
         // sur papier et dans le fichier pour Excel
         $html = $this->actingAs($karim)->get('/dashboard/reports/reorder/print')->assertOk()->getContent();
-        foreach (['Autres succursales', '<td class="else"><span><bdi>Setif</bdi> <span class="num">40</span></span><span><bdi>Blida</bdi> <span class="num">12,50</span></span></td>'] as $text) {
+        foreach (['Autres succursales', '<td class="else"><span><bdi>Setif</bdi><i></i><b class="num">40</b></span><span><bdi>Blida</bdi><i></i><b class="num">12,50</b></span></td>'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
         $this->assertStringNotContainsString('Alger', $html);
@@ -351,13 +351,26 @@ class ReportsTest extends TestCase
         $tabs = fn (string $html) => substr($html, strpos($html, '<nav class="tabs"'), strpos($html, '</nav>', strpos($html, '<nav class="tabs"')) - strpos($html, '<nav class="tabs"'));
         $this->assertStringContainsString(e(__('reports.tabs.recommended')), $tabs($this->actingAs($karim)->get('/dashboard/reports/reorder')->assertOk()->getContent()));
         $html = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
-        foreach (['Rotation calculée sur les 90 derniers jours', '<bdi>Setif</bdi> <span class="num">5</span>', '>100<', '>4,33<', 'Indice de rotation'] as $text) {
+        // sur papier : ce qui manque et ou le prendre, la quantite la-bas en gras ; ni indice, ni rythme, ni semaines
+        foreach (['Rotation calculée sur les 90 derniers jours', 'DISJONCTEUR 16A', '<bdi>Setif</bdi><i></i><b class="num">5</b>'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
-        $this->assertStringNotContainsString('Semaines avec vente', $html);
+        $head = substr($html, strpos($html, '<table class="grid">'), strpos($html, '</thead>') - strpos($html, '<table class="grid">'));
+        $this->assertMatchesRegularExpression('/>Code<.*>Désignation<.*>Stock actuel<.*>Autres succursales</s', $head);
+        foreach (['Indice de rotation', 'Rythme mensuel', 'Semaines avec vente', 'Succursale<'] as $absent) {
+            $this->assertStringNotContainsString($absent, $head, $absent);
+        }
         $csv = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/export')->assertOk()->streamedContent();
         $this->assertStringContainsString('"Indice de rotation";"Semaines avec vente"', $csv);
         $this->assertStringContainsString('"DISJONCTEUR 16A";100;13;13;4,33;-3,00;5,00;"Setif: 5";', $csv);
+
+        // plusieurs branches (le directeur) : sur papier pas de colonne branche, les lignes sous le nom de la leur
+        $owner = User::factory()->owner()->create();
+        $owner->branches()->attach($all);
+        $this->assertStringContainsString(e(__('reports.cols.branch')), $this->actingAs($owner)->get('/dashboard/reports/recommended')->assertOk()->getContent());
+        $html = $this->actingAs($owner)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="5"><span class="group-in"><bdi>Oran<\/bdi>.*2 lignes.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
+        $this->assertStringNotContainsString('>Succursale<', $html);
 
         // un compte qui ne voit le stock d'aucune autre branche : pas d'onglet, et la page dit pourquoi
         BranchAccess::set($oran->id, 'stock', [], $all);
