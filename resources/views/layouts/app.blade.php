@@ -17,20 +17,20 @@
         header { background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
         /* barre du haut facon Odoo : au debut l'application et ses menus, au bout seulement la branche, la recherche et l'avatar
            (langue, apparence, حسابي et خروج sont dans le menu de l'avatar, partials/user-menu) */
-        header .in { max-width: 1100px; margin: 0 auto; padding: 6px 16px; min-height: 52px; display: flex; align-items: center; gap: 6px; }
+        header .in { max-width: 1100px; margin: 0 auto; padding: 6px 16px; min-height: 52px; display: flex; align-items: center; gap: 4px; }
         header .launcher { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted); flex: none; }
         header .launcher:hover { background: var(--row-hover); color: var(--text); }
         header .launcher svg { width: 20px; height: 20px; }
-        header .app-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; color: var(--text); white-space: nowrap; margin-inline-end: 10px; }
+        header .app-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; color: var(--text); white-space: nowrap; margin-inline-end: 6px; }
         header .app-title svg { width: 26px; height: 26px; display: block; }
         /* les menus : des liens, ou (لوحة القيادة) des menus deroulants facon Odoo ; jamais une bande qui defile : trop longs,
            ils passent a la ligne */
-        header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1; min-width: 0; }
-        header nav a, header nav summary { color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+        header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; flex: 1; min-width: 0; font-size: 14px; }
+        header nav a, header nav summary { color: var(--muted); padding: 5px 8px; border-radius: 8px; white-space: nowrap; }
         header nav a:hover, header nav summary:hover, header nav details[open] > summary { background: var(--row-hover); color: var(--text); }
         header nav a.on, header nav summary.on { color: var(--text); background: var(--accent-soft); }
-        header nav summary { display: inline-flex; align-items: center; gap: 4px; }
-        header nav summary .chev { width: 14px; height: 14px; flex: none; opacity: .65; transition: transform .15s; }
+        header nav summary { display: inline-flex; align-items: center; gap: 3px; }
+        header nav summary .chev { width: 13px; height: 13px; flex: none; opacity: .65; transition: transform .15s; }
         header nav details[open] > summary .chev { transform: rotate(180deg); }
         .nav-drop .drop-menu { inset-inline-start: 0; inset-inline-end: auto; min-width: 240px; gap: 1px; }
         .nav-drop .drop-menu a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); white-space: nowrap; }

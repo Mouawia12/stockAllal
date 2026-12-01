@@ -1,7 +1,8 @@
 {{--
     Menu "السنة المالية" de la barre du haut (App\Http\Middleware\ViewExercise) : l'exercice en cours, ou un exercice
     clos d'une branche dont le compte voit les ventes ; seulement s'il y en a. Un POST, comme le selecteur de branche.
-    Ouverture / fermeture / fleches : details.drop dans layouts/app.
+    Ouverture / fermeture / fleches : details.drop dans layouts/app. Sur l'exercice en cours, le bouton n'est que son icone
+    (la barre tient sur une ligne, demande le 01/12/2026) ; un exercice clos ouvert, lui, se lit en toutes lettres.
 --}}
 @php
     $exUser = auth()->user();
@@ -11,9 +12,9 @@
 @endphp
 @if ($exChoices->isNotEmpty())
     <details @class(['drop', 'exercise', 'picked' => $exViewing])>
-        <summary title="{{ __('exercises.title') }}">
+        <summary title="{{ __('exercises.title') }}: {{ $exViewing ? $exViewing->name : __('exercises.current') }}" aria-label="{{ __('exercises.title') }}: {{ $exViewing ? $exViewing->name : __('exercises.current') }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-            <span class="ex-label">{{ $exViewing ? $exViewing->name : __('exercises.current') }}</span>
+            @if ($exViewing)<span class="ex-label">{{ $exViewing->name }}</span>@endif
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
         <form class="drop-menu ex-menu" method="post" action="{{ route('exercise') }}">
