@@ -344,6 +344,8 @@ class ReportsTest extends TestCase
         foreach ([__('reports.titles.recommended'), __('reports.cols.score'), __('reports.tiles.strong'), __('reports.days_label.recommended')] as $text) {
             $this->assertStringContainsString(e($text), $html, $text);
         }
+        // pas de texte d'aide sous le titre (retire a la demande)
+        $this->assertStringNotContainsString('<p class="sub">', $html);
         // forte rotation seulement ; et sur 60 jours (9 semaines), le roulement monte a 73
         $table = $this->table($this->actingAs($karim)->get('/dashboard/reports/recommended?f=strong')->assertOk()->getContent());
         $this->assertStringContainsString('DISJONCTEUR', $table);

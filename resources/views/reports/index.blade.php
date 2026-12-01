@@ -168,7 +168,8 @@
 <div class="rep-head">
     <div>
         <h1>{{ $title }}</h1>
-        <p class="sub">{{ $R['help'][$report] }}</p>
+        {{-- "منصوح بها" n'a pas de texte d'aide (retire le 01/12/2026 : la formule est dans CLAUDE.md et Reports::MOVE_*) --}}
+        @isset($R['help'][$report])<p class="sub">{{ $R['help'][$report] }}</p>@endisset
     </div>
     <div class="rep-actions">
         @include('partials.print-button', ['href' => route('dashboard.reports.print', ['report' => $report] + $state)])

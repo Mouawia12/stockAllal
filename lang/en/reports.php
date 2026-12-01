@@ -49,7 +49,6 @@ return [
         'branches' => 'Each branch over the period: its sales, share, purchases, and its stock now.',
         'dormant' => 'Items in stock with no sale in their branch for the chosen time, with their value at purchase price.',
         'reorder' => 'Items sold in the period whose stock is now zero, negative or at the alert level in the same branch. If you can see other branches\' stock, each item shows where it is available and how many.',
-        'recommended' => 'Items that sell regularly in the branch but are out of stock there (zero or negative), while another branch you can see has them. Movement score out of 100: 50 for regularity (weeks with a sale out of the weeks in the span), 30 for the number of bons (one bon a week = full marks), 20 for the last sale (full up to 14 days, nothing after 90). An item shows if it sold in at least 3 different weeks with a score of 50 or more, so a one-off sale never gets in. Qty to order = what sells in 30 days, rounded up, never more than the other branches have; it can be changed on the print page before printing or downloading the PDF.',
         'stock' => 'What is in stock now, item by item, and its value at purchase price and at retail price.',
         'bought' => 'Every item purchased in the period: quantity, returns, amount and its share of purchases.',
         'suppliers' => 'Every supplier with a purchase bon in the period: bons, amount, and what was paid to them in the same period.',
