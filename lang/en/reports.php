@@ -241,7 +241,7 @@ return [
         'as_of' => 'As of :date',
         'dormant' => 'Not sold for :days days',
         'recommended' => 'Movement measured over the last :days days',
-        'order_note' => 'This sheet is an order for the other branch: click a “Qty to order” to change it, and type how many a carton holds under “Per carton” to round it to whole cartons; the number of cartons prints next to it (8 × 20). 0 removes the line from the sheet.',
+        'order_note' => 'This sheet is an order for the other branch: click a “Qty to order” to change it, and type how many a carton holds under “Per carton” to round it to whole cartons; only the number of cartons prints next to it. 0 removes the line from the sheet.',
         'source' => 'Goods from: :name',
     ],
 ];

@@ -65,7 +65,8 @@
                 'weeks' => '<td class="n"><span class="num">'.e($v.' / '.($r['of'] ?? '')).'</span></td>',
                 // la quantite a demander, corrigee a la main avant d'imprimer (le script en bas de page), et avant elle
                 // combien en tient un carton : la quantite passe alors a des cartons entiers. A l'ecran la case a remplir
-                // (noprint) ; sur le papier et dans le PDF "8 × 20" (8 cartons de 20, paper-only) pour qui prepare
+                // (noprint) ; sur le papier et dans le PDF seulement le nombre de cartons qui en sort, "8" (paper-only), pour
+                // qui prepare : jamais ce qu'on a tape (demande le 01/12/2026)
                 'order' => '<td class="n carton"><b class="num noprint" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="'.e($r['key']).'"></b>'
                     .'<span class="times noprint"></span><span class="num paper-only"></span></td><td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.e($r['branch_id'].'|'.$r['key'])
                     .'" data-suggested="'.e($qty($v)).'">'.e($qty($v)).'</b></td>',
@@ -106,7 +107,7 @@
         main.sheet td.carton .times { display: inline-block; min-width: 8mm; margin-inline-start: 1.5mm; color: #5b6975; font-size: .9em; direction: ltr; unicode-bidi: isolate; text-align: start; }
         main.sheet th.carton { color: #5b6975; font-weight: 500; }
     }
-    /* sur le papier : le nombre de cartons et ce qu'en tient un, "8 × 20" */
+    /* sur le papier : le nombre de cartons, "8" */
     table.grid td.carton .paper-only { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-weight: 600; }
     @media screen {
         main.sheet tr.noprint td { opacity: .4; }
@@ -221,7 +222,7 @@
     // "منصوح بها" : corriger une quantite avant d'imprimer. Entree / fleches : la case du dessous / dessus ; Echap : la
     // quantite proposee (ou plus de carton). 0 : la ligne reste a l'ecran (barree) mais ne s'imprime pas.
     // "في الكرتون" : la quantite passe au nombre de cartons entiers au-dessus, "× 5" dit combien ; sur le papier et dans le
-    // PDF, "5 × 20". Aucun carton connu : la colonne ne va pas sur le papier.
+    // PDF, ce nombre seul, "5". Aucun carton connu : la colonne ne va pas sur le papier.
     // La quantite tapee est gardee dans l'onglet (sessionStorage) ; le carton d'un article, sur ce poste (localStorage) :
     // c'est une donnee de l'article, la meme a chaque commande.
     const read = (store, key) => { try { return window[store].getItem(key); } catch (e) { return null; } };
@@ -270,7 +271,7 @@
         line.qty.classList.toggle('changed', v !== line.suggested);
         line.row.classList.toggle('noprint', v === 0);
         line.times.textContent = per > 0 && v > 0 ? '× ' + show(v / per) : '';
-        line.paper.textContent = per > 0 && v > 0 ? show(v / per) + ' × ' + show(per) : '';
+        line.paper.textContent = per > 0 && v > 0 ? show(v / per) : '';
     };
     const setBase = (line, value) => {
         line.base = value;
