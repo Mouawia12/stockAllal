@@ -49,6 +49,8 @@
         <p class="empty">{{ $selected ? __('documents.no_branch_selected', ['branch' => $selected->name]) : __('documents.no_branch') }}</p>
     @elseif ($unseen)
         <p class="empty">{{ __('dashboard.stock_unseen') }}</p>
+    @elseif ($alone)
+        <p class="empty">{{ $R['alone'] }}</p>
     @elseif ($rows->isEmpty())
         <p class="empty">{{ $q !== '' ? __('reports.none_search', ['q' => $q]) : $R['none'] }}</p>
     @else
@@ -149,6 +151,14 @@
                                             <p class="else-foot"><a class="btn" href="{{ route('stock.item', ['code' => $r['key']]) }}">{{ $R['else']['item'] }}</a></p>
                                         </template>
                                     @endif
+                                    @break
+                                @case('score')
+                                    {{-- l'indice de mouvement sur 100 ("منصوح بها") --}}
+                                    <span @class(['score-cell', 'strong' => $v >= Reports::MOVE_STRONG]) title="{{ $R['score_of'] }}"><span class="num">{{ $n0($v) }}</span><span class="share" aria-hidden="true"><i style="--w: {{ min(100, max(0, (float) $v)) }}%"></i></span></span>
+                                    @break
+                                @case('weeks')
+                                    {{-- les semaines ou il s'est vendu, sur celles de la duree : "9 / 13" de gauche a droite, meme en arabe --}}
+                                    <span class="wk"><span class="num">{{ $n0($v) }}</span><span class="of"> / {{ $n0($r['of'] ?? null) }}</span></span>
                                     @break
                                 @case('share')
                                     <span class="share-cell"><span class="num">{{ $pct($v) }}</span><span class="share" aria-hidden="true"><i style="--w: {{ min(100, max(0, (float) $v)) }}%"></i></span></span>

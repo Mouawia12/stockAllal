@@ -98,6 +98,13 @@
     .share { display: block; height: 4px; margin-top: 4px; border-radius: 99px; background: var(--row-hover); overflow: hidden; }
     .share i { display: block; height: 100%; width: var(--w); background: var(--bar-strong); border-radius: 99px; }
     .where { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    /* "منصوح بها" : l'indice de mouvement sur 100, en bleu-vert (jamais les couleurs du stock) ; plein au-dela de 75 */
+    .score-cell { display: inline-block; min-width: 54px; }
+    .score-cell .num { font-weight: 700; }
+    .score-cell .share i { background: var(--bar); }
+    .score-cell.strong .share i { background: var(--accent); }
+    .wk { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+    .wk .of { color: var(--muted); font-size: 12.5px; }
     /* la classe ABC : A plein, B leger, C neutre ; jamais rouge ni jaune */
     .abc { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font: 700 13px/1 var(--font-code); background: var(--row-hover); color: var(--muted); }
     .abc.a { background: var(--accent); color: var(--on-accent); }
@@ -150,6 +157,8 @@
     @endif
     @if ($periodic)
         @include('partials.key', ['keys' => ['Alt', '1…5'], 'label' => $R['period']])
+    @elseif ($dayChoices !== [])
+        @include('partials.key', ['keys' => ['Alt', '1…'.count($dayChoices)], 'label' => $R['days_label'][$report]])
     @endif
     @include('partials.key', ['keys' => ['Alt', 'P'], 'run' => 'Alt+P', 'label' => __('print.print')])
     @include('partials.key', ['keys' => ['Alt', 'X'], 'run' => 'Alt+X', 'label' => $R['export']])
@@ -199,11 +208,12 @@
                 @endforeach
             </nav>
         @endif
-    @elseif ($report === 'dormant')
-        <span class="label">{{ $R['dormant_days'] }}</span>
-        <nav class="chips" aria-label="{{ $R['dormant_days'] }}">
-            @foreach (App\Support\Reports::DORMANT_DAYS as $d)
-                <a href="{{ $url(['days' => $d === App\Support\SalesDashboard::DORMANT_DAYS ? null : $d, 'page' => null]) }}" data-key="Alt+{{ $loop->iteration }}"
+    @elseif ($dayChoices !== [])
+        {{-- le stock dormant : pas vendu depuis ; "منصوح بها" : la demande mesuree sur ces derniers jours --}}
+        <span class="label">{{ $R['days_label'][$report] }}</span>
+        <nav class="chips" aria-label="{{ $R['days_label'][$report] }}">
+            @foreach ($dayChoices as $d)
+                <a href="{{ $url(['days' => $d === App\Support\Reports::DEFAULT_DAYS ? null : $d, 'page' => null]) }}" data-key="Alt+{{ $loop->iteration }}"
                    @class(['chip', 'on' => $days === $d]) @if ($days === $d) aria-current="true" @endif>{{ __('reports.days_n', ['count' => $d]) }}</a>
             @endforeach
         </nav>
@@ -215,6 +225,7 @@
 <p class="note muted small">
     {{ $selected ? $selected->name : __('common.scope.all').' ('.trans_choice('dashboard.scope_all', $branches, ['count' => $branches]).')' }}
     @if ($periodic) · <span class="when">{{ $windowLabel }}</span>@endif
+    @if ($lookback) · <span class="when">{{ $lookback }}</span>@endif
 </p>
 @if ($outdated->isNotEmpty())
     <p class="note muted small">{{ __('documents.outdated', ['names' => $outdated->join(__('stock.js.list_separator'))]) }}</p>

@@ -3,7 +3,8 @@
 {{--
     Un rapport de "لوحة القيادة" sur papier (ReportController::print) : toute la liste, dans le tri, le filtre et la
     recherche de l'ecran, ses chiffres en haut et ses totaux en bas. Les montants au centime, comme Gescomm. Encre noire :
-    une quantite ne porte pas de couleur, une part s'ecrit en %, la classe ABC en lettre.
+    une quantite ne porte pas de couleur, une part s'ecrit en %, la classe ABC en lettre. A4 en portrait, avec les
+    colonnes les plus utiles ($printed, Reports::printColumns) : l'ecran et le fichier pour Excel les ont toutes.
 --}}
 @use('App\Support\Reports')
 @use('Illuminate\Support\Carbon')
@@ -14,7 +15,7 @@
     $title = $R['titles'][$report];
     $pageTitle = $title;
     $back = route('dashboard.reports', ['report' => $report] + $periodState + $listState);
-    $pageSize = count($columns) > 7 ? 'A4 landscape' : 'A4';
+    $pageSize = 'A4';
     $n0 = fn ($v) => $v === null ? '' : number_format(round($v), 0, ',', ' ');
     $n2 = fn ($v) => $v === null ? '' : number_format($v, 2, ',', ' ');
     $qty = fn ($v) => $v === null ? '' : number_format($v, abs($v - round($v)) < 0.005 ? 0 : 2, ',', ' ');
@@ -24,11 +25,11 @@
         ? Carbon::parse($key.'-01')->locale($locale)->translatedFormat('F Y')
         : Carbon::parse($key)->locale($locale)->translatedFormat('l d/m/Y');
     $numeric = fn (array $col) => ! in_array($col['type'], ['item', 'partner', 'text', 'branch', 'period', 'class', 'elsewhere'], true);
-    // ou trouver l'article ailleurs : "Setif 40 · Blida 12"
-    $where = fn (array $r) => collect($r['else'] ?? [])->map(fn (array $e) => ($others->get($e['branch_id'])?->name ?? '').' '.$qty($e['stock']))->join(' · ');
+    // ou trouver l'article ailleurs : une branche par ligne, "Setif 40", jamais coupee (la page est en portrait)
+    $where = fn (array $r) => collect($r['else'] ?? [])->map(fn (array $e) => '<span><bdi>'.e($others->get($e['branch_id'])?->name ?? '').'</bdi> <span class="num">'.e($qty($e['stock'])).'</span></span>')->join('');
     // une valeur ecrite comme sa colonne (les lignes, puis le total)
     $write = fn (array $col, $v) => match ($col['type']) {
-        'int' => $n0($v),
+        'int', 'score' => $n0($v),
         'qty', 'stock' => $qty($v),
         'pct', 'share' => $pct($v),
         'date' => $date($v),
@@ -44,18 +45,19 @@
     };
     // les cellules d'une ligne, sans les blancs du gabarit : une liste de milliers de lignes pese trois fois moins
     // (lignes instables : chaque octet compte). Tout texte passe par e().
-    $cells = function (array $r) use ($columns, $names, $write, $when, $where, $R) {
+    $cells = function (array $r) use ($printed, $names, $write, $when, $where, $R) {
         $html = '';
-        foreach ($columns as $col) {
+        foreach ($printed as $col) {
             $v = $r[$col['key']] ?? null;
             $html .= match ($col['type']) {
-                'elsewhere' => '<td><bdi>'.e($where($r)).'</bdi></td>',
+                'elsewhere' => '<td class="else">'.$where($r).'</td>',
                 'item' => '<td class="k"><span class="code ltr">'.e($r['code']).'</span></td><td><bdi>'.e($r['designation']).'</bdi></td>',
                 'partner' => '<td class="k"><span class="code ltr">'.e($r['code']).'</span></td><td><bdi>'.e($r['name']).'</bdi></td>',
                 'branch' => '<td><bdi>'.e($names[$r['branch_id']] ?? '').'</bdi></td>',
                 'period' => '<td class="k">'.e($when($v)).'</td>',
                 'text' => '<td><bdi>'.e($v ?? $R['unknown']).'</bdi></td>',
                 'class' => '<td>'.e($v ? strtoupper($v) : '').'</td>',
+                'weeks' => '<td class="n"><span class="num">'.e($v.' / '.($r['of'] ?? '')).'</span></td>',
                 default => '<td class="n">'.($col['strong'] ? '<b class="num">' : '<span class="num">').e($write($col, $v)).($col['strong'] ? '</b>' : '</span>').'</td>',
             };
         }
@@ -70,6 +72,9 @@
 <style>
     /* un code, un jour : jamais coupe en deux lignes */
     table.grid td.k { white-space: nowrap; }
+    /* un titre de colonne passe a la ligne plutot que d'elargir la colonne : la page est en portrait */
+    table.grid th { white-space: normal; }
+    table.grid td.else > span { display: block; white-space: nowrap; }
 </style>
 @endpush
 
@@ -91,6 +96,7 @@
 @include('print._head', ['letter' => $letter, 'title' => $title, 'sub' => [
     $periodic ? $windowLabel : __('reports.print.as_of', ['date' => Carbon::parse($today)->format('d/m/Y')]),
     $report === 'dormant' ? __('reports.print.dormant', ['days' => $days]) : null,
+    $report === 'recommended' ? __('reports.print.recommended', ['days' => $days]) : null,
     trans_choice('reports.rows', $matched, ['count' => number_format($matched, 0, ',', ' ')]),
     $scope->count() > 1 ? __('print.scope', ['names' => $scope->pluck('name')->join(__('stock.js.list_separator'))]) : ($letter?->print_header ? $letter->name : null),
     $q !== '' ? __('print.search_for', ['q' => $q]) : null,
@@ -116,7 +122,7 @@
         <thead>
         <tr>
             <th class="n">#</th>
-            @foreach ($columns as $col)
+            @foreach ($printed as $col)
                 @if ($col['type'] === 'item' || $col['type'] === 'partner')
                     <th>{{ $R['cols']['code'] }}</th>
                     <th style="width: 100%">{{ $R['cols'][$col['type'] === 'item' ? 'designation' : $col['label']] }}</th>
@@ -134,7 +140,7 @@
         @if ($totals !== [] && $rows->count() === $matched)
             <tr class="sum">
                 <td></td>
-                @foreach ($columns as $col)
+                @foreach ($printed as $col)
                     @if ($col['type'] === 'item' || $col['type'] === 'partner')
                         <td colspan="2">{{ __('print.count_total', ['count' => number_format($matched, 0, ',', ' ')]) }}</td>
                     @elseif ($loop->first)

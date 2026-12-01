@@ -26,7 +26,7 @@ final class Reports
     /** Les rapports, par menu de la barre du haut. */
     public const GROUPS = [
         'sales' => ['products', 'days', 'customers', 'sellers', 'branches'],
-        'stock' => ['dormant', 'reorder', 'stock'],
+        'stock' => ['dormant', 'reorder', 'recommended', 'stock'],
         'purchases' => ['bought', 'suppliers'],
         'debts' => ['receivable', 'payable'],
     ];
@@ -37,22 +37,75 @@ final class Reports
     /** ?period= : comme le tableau de bord, plus "all" (tout l'exercice affiche). */
     public const PERIODS = ['today', '7', '30', '12m', 'all'];
 
-    /** ?days= du stock dormant : pas vendu depuis ce nombre de jours. */
-    public const DORMANT_DAYS = [30, 60, 90, 180, 365];
+    /**
+     * ?days= : le stock dormant = pas vendu depuis ce nombre de jours ; "منصوح بها" = la demande mesuree sur ces derniers
+     * jours. DEFAULT_DAYS quand la page n'en demande pas (le tableau de bord compte le dormant sur 90 jours aussi).
+     */
+    public const DAYS = [
+        'dormant' => [30, 60, 90, 180, 365],
+        'recommended' => [60, 90, 180, 365],
+    ];
+
+    public const DEFAULT_DAYS = SalesDashboard::DORMANT_DAYS;
+
+    /**
+     * "منصوح بها" : l'indice de mouvement d'un article sur 100, dans sa branche et sur les ?days= derniers jours.
+     * regular = les semaines ou il s'est vendu / les semaines de la duree ; bons = ses bons / les semaines (un bon par
+     * semaine = plein) ; fresh = sa derniere vente (pleine jusqu'a MOVE_FRESH jours, plus rien a partir de MOVE_STALE).
+     * Il est recommande avec au moins MOVE_MIN_WEEKS semaines de vente (jamais une vente isolee, ni une seule grosse
+     * semaine) et un indice d'au moins MOVE_MIN_SCORE ; MOVE_STRONG et plus = "حركة قوية".
+     * Mesure sur les donnees de deux branches le 01/12/2026 (90 jours) : 283 articles epuises vendus, dont 166 dans une
+     * seule semaine ; 27 passent.
+     */
+    public const MOVE_WEIGHTS = ['regular' => 50, 'bons' => 30, 'fresh' => 20];
+
+    public const MOVE_FRESH = 14;
+
+    public const MOVE_STALE = 90;
+
+    public const MOVE_MIN_WEEKS = 3;
+
+    public const MOVE_MIN_SCORE = 50;
+
+    public const MOVE_STRONG = 75;
 
     /** Ceux ou l'on cherche un article ou un nom ; les autres ont peu de lignes. */
-    public const SEARCHABLE = ['products', 'customers', 'dormant', 'reorder', 'stock', 'bought', 'suppliers', 'receivable', 'payable'];
+    public const SEARCHABLE = ['products', 'customers', 'dormant', 'reorder', 'recommended', 'stock', 'bought', 'suppliers', 'receivable', 'payable'];
 
     /** ?f= de chaque rapport, le premier par defaut ; chaque ligne dit ceux qu'elle passe (flags). */
     public const FILTERS = [
         'products' => ['all', 'a', 'b', 'c', 'returned', 'loss'],
         'dormant' => ['all', 'never'],
         'reorder' => ['all', 'zero', 'negative', 'low', 'elsewhere', 'nowhere'],
+        'recommended' => ['all', 'strong', 'zero', 'negative'],
         'stock' => ['available', 'negative', 'all'],
         'bought' => ['all', 'returned'],
         'receivable' => ['all', 'owes', 'credit'],
         'payable' => ['all', 'owes', 'credit'],
     ];
+
+    /**
+     * Sur papier (A4 en portrait, demande le 01/12/2026 : moins de colonnes, moins serre) : ce qui dit de quoi parle la
+     * ligne (article, nom, jour, branche), puis au plus PRINT_MAX autres colonnes, les plus utiles d'abord parmi celles que
+     * le compte voit (sans prix, la suivante prend la place). L'ecran et le fichier pour Excel gardent tout.
+     */
+    public const PRINT = [
+        'products' => ['net', 'amount', 'margin', 'stock', 'bons', 'back'],
+        'bought' => ['net', 'amount', 'stock', 'last', 'bons', 'back'],
+        'days' => ['amount', 'bons', 'margin', 'p_amount', 'back', 'p_bons'],
+        'customers' => ['amount', 'bons', 'paid', 'last', 'share'],
+        'suppliers' => ['amount', 'bons', 'paid', 'last', 'share'],
+        'sellers' => ['amount', 'bons', 'customers', 'last', 'share'],
+        'branches' => ['amount', 'margin', 'p_amount', 'value', 'bons', 'items'],
+        'dormant' => ['stock', 'idle', 'value', 'last_sale', 'last_purchase'],
+        'reorder' => ['sold', 'stock', 'else_qty', 'alert', 'last_purchase', 'last_sale'],
+        'recommended' => ['score', 'monthly', 'stock', 'else_qty', 'weeks', 'last_sale'],
+        'stock' => ['stock', 'value', 'retail_value', 'buy', 'retail'],
+        'receivable' => ['opening', 'billed', 'paid', 'balance', 'last'],
+        'payable' => ['opening', 'billed', 'paid', 'balance', 'last'],
+    ];
+
+    public const PRINT_MAX = 4;
 
     /** Classement ABC : les articles qui font ces parts cumulees des ventes sont A, puis B, le reste C. */
     private const ABC = ['a' => 80.0, 'b' => 95.0];
@@ -130,13 +183,17 @@ final class Reports
         }));
     }
 
+    /** Les rapports qui disent ou trouver l'article ailleurs. */
+    public const ELSEWHERE = ['reorder', 'recommended'];
+
     /**
-     * Ce rapport dit-il ou trouver l'article ailleurs ? Seulement "النواقص", et quand le compte voit le stock d'au
-     * moins une autre branche que celle de la ligne ($c['else_ids'] : toutes celles dont il voit le stock).
+     * Ce rapport dit-il ou trouver l'article ailleurs ? "النواقص" et "منصوح بها", quand le compte voit le stock d'au
+     * moins une autre branche que celle de la ligne ($c['else_ids'] : toutes celles dont il voit le stock). Sans elle,
+     * "منصوح بها" n'a rien a dire : il ne garde que ce qu'une autre branche a.
      */
     public static function seesElsewhere(string $report, array $c): bool
     {
-        return $report === 'reorder' && count($c['else_ids']) > 1;
+        return in_array($report, self::ELSEWHERE, true) && count($c['else_ids']) > 1;
     }
 
     /**
@@ -293,6 +350,18 @@ final class Reports
                 self::col('last_sale', 'date'),
                 self::col('last_purchase', 'date'),
             ],
+            'recommended' => [
+                $item,
+                ...$branch,
+                self::col('score', 'score', ['sm' => true]),
+                self::col('weeks', 'weeks'),
+                self::col('bons', 'int'),
+                self::col('monthly', 'qty'),
+                $stock,
+                self::seesElsewhere($report, $c) ? self::col('else_qty', 'elsewhere', ['label' => 'elsewhere', 'sm' => true]) : null,
+                self::col('last_sale', 'date'),
+                self::col('last_purchase', 'date'),
+            ],
             'stock' => [
                 $item,
                 ...$branch,
@@ -319,6 +388,20 @@ final class Reports
         return array_values(array_filter($columns));
     }
 
+    /**
+     * Les colonnes imprimees (PRINT), dans l'ordre de l'ecran.
+     *
+     * @param  list<array<string, mixed>>  $columns  celles du compte (columns())
+     * @return list<array<string, mixed>>
+     */
+    public static function printColumns(string $report, array $columns): array
+    {
+        $chosen = array_slice(array_values(array_intersect(self::PRINT[$report] ?? [], array_column($columns, 'key'))), 0, self::PRINT_MAX);
+
+        return array_values(array_filter($columns, fn (array $col) => in_array($col['type'], ['item', 'partner', 'branch', 'period', 'text'], true)
+            || in_array($col['key'], $chosen, true)));
+    }
+
     /** Le tri d'un rapport quand la page n'en demande pas. */
     public static function defaultSort(string $report, array $c): array
     {
@@ -330,6 +413,7 @@ final class Reports
             'customers', 'suppliers', 'sellers', 'branches' => [$has('amount') ? 'amount' : 'bons', 'desc'],
             'dormant', 'stock' => [$has('value') ? 'value' : 'stock', 'desc'],
             'reorder' => ['sold', 'desc'],
+            'recommended' => ['score', 'desc'],
             default => ['balance', 'desc'],
         };
     }
@@ -362,6 +446,7 @@ final class Reports
             'branches' => self::branches($c),
             'dormant' => self::dormant($c),
             'reorder' => self::reorder($c),
+            'recommended' => self::recommended($c),
             'stock' => self::stock($c),
             'receivable' => self::balances($c, 'customer'),
             'payable' => self::balances($c, 'supplier'),
@@ -923,6 +1008,112 @@ final class Reports
         unset($r);
 
         return $rows;
+    }
+
+    /**
+     * "منصوح بها" : ce qui est epuise dans la branche (0 ou negatif), qu'une autre branche dont le compte voit le stock a,
+     * et qui se vend vraiment dans la branche : une demande reguliere, pas une vente isolee. Mesure sur les $c['days']
+     * derniers jours ($c['from'] a $c['to']) par l'indice de mouvement (MOVE_WEIGHTS) ; le rythme mensuel dit combien il
+     * en part en 30 jours. Le plus demande d'abord.
+     */
+    private static function recommended(array $c): array
+    {
+        if (! self::seesElsewhere('recommended', $c) || $c['stock_ids'] === []) {
+            return ['rows' => [], 'tiles' => []];
+        }
+        $now = Carbon::parse($c['today'])->startOfDay();
+        $weeks = max(1, (int) ceil($c['days'] / 7));
+        // epuise maintenant : une ligne par article et branche (deux ecritures du meme code : leur somme)
+        $out = DB::table('branch_stock')->whereIn('branch_id', $c['stock_ids'])->groupBy('branch_id', 'code_key')->havingRaw('SUM(stock) < 0.005')
+            ->selectRaw('branch_id, code_key, MIN(code_raw) as code_raw, MAX(designation) as designation, SUM(stock) as stock, MAX(stock_alert) as stock_alert');
+        // ses ventes jour par jour dans la duree : la semaine de chaque jour, ses bons, ce qui est sorti et le net
+        $days = DocumentLine::query()->where('document_lines.kind', 'sale')->whereIn('document_lines.branch_id', $c['stock_ids'])
+            ->whereBetween('document_lines.date', [$c['from'], $c['to']])
+            ->joinSub($out, 'o', fn ($j) => $j->on('o.branch_id', '=', 'document_lines.branch_id')->on('o.code_key', '=', 'document_lines.code_key'))
+            ->groupBy('document_lines.branch_id', 'document_lines.code_key', 'document_lines.date')
+            // (l'article tel que la branche l'ecrit : une valeur par article, MAX pour MySQL)
+            ->selectRaw('document_lines.branch_id, document_lines.code_key, document_lines.date,
+                MAX(o.code_raw) as code_raw, MAX(o.designation) as designation, MAX(o.stock) as stock, MAX(o.stock_alert) as stock_alert,
+                SUM(document_lines.qty) as net,
+                SUM(CASE WHEN document_lines.qty > 0 THEN document_lines.qty ELSE 0 END) as out_qty,
+                COUNT(DISTINCT CASE WHEN document_lines.qty > 0 THEN document_lines.document_id END) as bons')
+            ->toBase()->get();
+
+        $items = [];
+        foreach ($days as $d) {
+            $at = &$items[$d->branch_id.'|'.$d->code_key];
+            $at['item'] ??= $d;
+            $at['net'] = ($at['net'] ?? 0.0) + (float) $d->net;
+            if ((float) $d->out_qty > 0) {
+                $day = self::day($d->date);
+                // un bon n'a qu'un jour : ses bons de chaque jour s'additionnent sans compter deux fois
+                $at['bons'] = ($at['bons'] ?? 0) + (int) $d->bons;
+                $at['weeks'][intdiv((int) Carbon::parse($day)->diffInDays($now), 7)] = true;
+                $at['last'] = max($at['last'] ?? '', $day);
+            }
+            unset($at);
+        }
+
+        $rows = [];
+        foreach ($items as $at) {
+            $active = count($at['weeks'] ?? []);
+            if ($active < self::MOVE_MIN_WEEKS || $at['net'] <= 0) {
+                continue;
+            }
+            $idle = (int) Carbon::parse($at['last'])->diffInDays($now);
+            $fresh = $idle <= self::MOVE_FRESH ? 1.0 : max(0.0, (self::MOVE_STALE - $idle) / (self::MOVE_STALE - self::MOVE_FRESH));
+            $score = (int) round(self::MOVE_WEIGHTS['regular'] * min(1.0, $active / $weeks)
+                + self::MOVE_WEIGHTS['bons'] * min(1.0, $at['bons'] / $weeks)
+                + self::MOVE_WEIGHTS['fresh'] * $fresh);
+            if ($score < self::MOVE_MIN_SCORE) {
+                continue;
+            }
+            $s = $at['item'];
+            $stock = round((float) $s->stock, 2);
+            $state = StockState::of($stock, $s->stock_alert === null ? null : (float) $s->stock_alert);
+            $rows[] = [
+                'key' => (string) $s->code_key,
+                'code' => trim((string) $s->code_raw),
+                'designation' => trim((string) $s->designation) ?: null,
+                'branch_id' => (int) $s->branch_id,
+                'score' => $score,
+                'weeks' => $active,
+                'of' => $weeks,
+                'bons' => $at['bons'],
+                'sold' => round($at['net'], 2),
+                'monthly' => round($at['net'] / $c['days'] * 30, 2),
+                'stock' => $stock,
+                'state' => $state,
+                'last_sale' => $at['last'],
+                'last_purchase' => null,
+                'flags' => array_values(array_filter([$score >= self::MOVE_STRONG ? 'strong' : null, $state])),
+            ];
+        }
+        if ($rows === []) {
+            return ['rows' => [], 'tiles' => []];
+        }
+        $rows = array_values(array_filter(self::elsewhere($c, $rows), fn (array $r) => $r['else'] !== []));
+
+        // le dernier achat, tous exercices (comme lastLine)
+        $last = [];
+        foreach (array_chunk(array_values(array_unique(array_map(fn (array $r) => (string) $r['key'], $rows))), 500) as $chunk) {
+            foreach (DB::table('document_lines')->where('kind', 'purchase')->whereIn('branch_id', $c['stock_ids'])->whereIn('code_key', $chunk)
+                ->groupBy('branch_id', 'code_key')->selectRaw('branch_id, code_key, MAX(date) as last')->get() as $l) {
+                $last[$l->branch_id.'|'.$l->code_key] = self::day($l->last);
+            }
+        }
+        foreach ($rows as &$r) {
+            $r['last_purchase'] = $last[$r['branch_id'].'|'.$r['key']] ?? null;
+        }
+        unset($r);
+        $count = fn (string $flag) => count(array_filter($rows, fn (array $r) => in_array($flag, $r['flags'], true)));
+
+        return ['rows' => $rows, 'tiles' => $rows === [] ? [] : [
+            self::tile('items', 'int', count($rows)),
+            self::tile('strong', 'int', $count('strong')),
+            self::tile('zero', 'int', $count('zero')),
+            self::tile('negative', 'int', $count('negative')),
+        ]];
     }
 
     /** Le stock de maintenant, article par article et branche par branche, et ce qu'il vaut (achat, detail). */

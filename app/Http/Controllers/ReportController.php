@@ -8,7 +8,6 @@ use App\Support\BranchScope;
 use App\Support\Highlight;
 use App\Support\PrintPeriod;
 use App\Support\Reports;
-use App\Support\SalesDashboard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,7 +16,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * "التقارير" de "لوحة القيادة" : chaque rapport de App\Support\Reports en entier (articles vendus, stock dormant, a
- * racheter, valeur du stock, clients, fournisseurs, dettes, jour par jour, branches, vendeurs), qu'on trie par ses
+ * racheter, recommandes, valeur du stock, clients, fournisseurs, dettes, jour par jour, branches, vendeurs), qu'on trie par ses
  * colonnes, filtre, cherche pendant la frappe, imprime (print/report) et exporte (CSV pour Excel).
  * Memes branches que le tableau de bord (BranchScope::salesIds) et memes droits : sans prices.sale ni montants de vente
  * ni dettes des clients, sans prices.buy ni marge, ni achats, ni valeur du stock ; le stock, seulement des branches dont
@@ -61,12 +60,16 @@ class ReportController extends Controller
         ] + $page);
     }
 
-    /** Le rapport sur papier : toute la liste (pas une page), dans le tri et le filtre de l'ecran. */
+    /**
+     * Le rapport sur papier : toute la liste (pas une page), dans le tri et le filtre de l'ecran, sur A4 en portrait avec
+     * ses colonnes les plus utiles (Reports::printColumns) ; le tri, lui, peut etre celui d'une colonne non imprimee.
+     */
     public function print(Request $request, string $report): View
     {
         $page = $this->page($request, $report);
 
         return view('print.report', [
+            'printed' => Reports::printColumns($report, $page['columns']),
             'matched' => $page['rows']->count(),
             'rows' => $page['rows']->take(self::PRINT_LIMIT)->values(),
             'letter' => $page['scope']->count() === 1 ? $page['scope']->first() : $page['scope']->firstWhere('is_main', true),
@@ -110,7 +113,8 @@ class ReportController extends Controller
                     'text' => $out[] = $text($v),
                     'period', 'date' => $out[] = $day($v),
                     'class' => $out[] = $v === null ? '' : strtoupper($v),
-                    'int' => $out[] = $number($v, 0),
+                    // (les semaines : le nombre seul, "9/13" deviendrait une date dans Excel)
+                    'int', 'score', 'weeks' => $out[] = $number($v, 0),
                     'idle' => $out[] = $v === Reports::NEVER ? __('reports.never') : $number($v, 0),
                     default => $out[] = $number($v),
                 };
@@ -165,24 +169,30 @@ class ReportController extends Controller
         // les branches dont ce rapport peut montrer des lignes : le stock, seulement celles dont le compte voit le stock
         $scope = match ($report) {
             'stock' => $branches->filter($sees)->values(),
-            'dormant', 'reorder' => $ready->filter($sees)->values(),
+            'dormant', 'reorder', 'recommended' => $ready->filter($sees)->values(),
             default => $ready,
         };
 
         $now = ExerciseScope::now();
         $periodic = in_array($report, Reports::PERIODIC, true);
         $window = Reports::window($periodic ? $request->query() : [], $now, $ready->pluck('id')->all());
+        // ?days= : depuis quand le stock dort, ou sur combien de jours "منصوح بها" mesure la demande
+        $dayChoices = Reports::DAYS[$report] ?? [];
         $days = (int) $request->query('days');
-        $days = in_array($days, Reports::DORMANT_DAYS, true) ? $days : SalesDashboard::DORMANT_DAYS;
+        $days = in_array($days, $dayChoices, true) ? $days : Reports::DEFAULT_DAYS;
         $span = (int) Carbon::parse($window['from'])->diffInDays(Carbon::parse($window['to'])) + 1;
         $askedUnit = in_array($request->query('unit'), ['day', 'month'], true) ? $request->query('unit') : null;
         $unit = $askedUnit ?? ($span <= 62 ? 'day' : 'month');
 
-        // "النواقص" dit ou trouver l'article ailleurs : dans toutes les branches dont le compte voit le stock, meme quand
-        // une seule est choisie en haut (c'est justement les autres qu'on cherche) ; ce qu'elles en vendent, seulement
-        // de celles dont il voit aussi les ventes
-        $others = $report === 'reorder' ? BranchScope::choices($user) : collect();
+        // "النواقص" et "منصوح بها" disent ou trouver l'article ailleurs : dans toutes les branches dont le compte voit le
+        // stock, meme quand une seule est choisie en haut (c'est justement les autres qu'on cherche) ; ce qu'elles en
+        // vendent, seulement de celles dont il voit aussi les ventes
+        $choices = Reports::groupOf($report) === 'stock' ? BranchScope::choices($user) : collect();
+        $others = in_array($report, Reports::ELSEWHERE, true) ? $choices : collect();
         $salesIds = $user->salesBranchIds();
+        // "منصوح بها" mesure la demande sur les ?days= derniers jours, jusqu'a aujourd'hui (pas la periode des autres)
+        $from = $report === 'recommended' ? $now->copy()->subDays($days - 1)->toDateString() : $window['from'];
+        $to = $report === 'recommended' ? $now->toDateString() : $window['to'];
 
         $c = [
             'ids' => $ready->pluck('id')->all(),
@@ -191,8 +201,8 @@ class ReportController extends Controller
             'else_ids' => $others->pluck('id')->sort()->values()->all(),
             'else_sales' => $others->filter(fn (Branch $b) => $b->agentSupports('documents') && ($salesIds === null || in_array($b->id, $salesIds, true)))
                 ->pluck('id')->sort()->values()->all(),
-            'from' => $window['from'],
-            'to' => $window['to'],
+            'from' => $from,
+            'to' => $to,
             'today' => $now->toDateString(),
             'sale' => $sale,
             'buy' => $buy,
@@ -223,6 +233,8 @@ class ReportController extends Controller
         }
 
         $elsewhere = Reports::seesElsewhere($report, $c);
+        // "منصوح بها" ne garde que ce qu'une autre branche a : sans le stock d'une autre, il n'a rien a dire
+        $alone = $report === 'recommended' && ! $elsewhere && $scope->isNotEmpty();
         $filters = Reports::filters($report, $sale, $buy, $elsewhere);
         $filter = in_array($request->query('f'), $filters, true) ? $request->query('f') : ($filters[0] ?? 'all');
         $passes = fn (string $f) => fn (array $r) => $f === 'all' || in_array($f, $r['flags'], true);
@@ -266,7 +278,8 @@ class ReportController extends Controller
             'group' => Reports::groupOf($report),
             // les rapports du meme menu que le compte peut ouvrir ; "les branches" quand il y en a plusieurs
             'tabs' => array_values(array_filter(Reports::GROUPS[Reports::groupOf($report)],
-                fn (string $r) => Reports::allowed($r, $sale, $buy) && ($r !== 'branches' || $ready->count() > 1 || $report === 'branches'))),
+                fn (string $r) => Reports::allowed($r, $sale, $buy) && ($r !== 'branches' || $ready->count() > 1 || $report === 'branches')
+                    && ($r !== 'recommended' || $choices->count() > 1 || $report === 'recommended'))),
             'columns' => $columns,
             'rows' => $rows,
             'totals' => $totals,
@@ -282,11 +295,14 @@ class ReportController extends Controller
             'outdated' => $report === 'stock' ? collect() : $branches->reject(fn (Branch $b) => $b->agentSupports('documents'))->pluck('name')->values(),
             // le compte voit les ventes de ces branches, mais le stock d'aucune : le rapport n'a rien a dire
             'unseen' => $scope->isEmpty() && in_array($report, Reports::GROUPS['stock'], true) && ($report === 'stock' ? $branches : $ready)->isNotEmpty(),
+            'alone' => $alone,
             'periodic' => $periodic,
             'window' => $window,
             'windowLabel' => PrintPeriod::label(['from' => $window['from'], 'to' => $window['to']]),
             'today' => $now->toDateString(),
             'days' => $days,
+            'dayChoices' => $dayChoices,
+            'lookback' => $report === 'recommended' ? PrintPeriod::label(['from' => $from, 'to' => $to]) : null,
             'unit' => $unit,
             'q' => $q,
             'terms' => Highlight::terms($q),
@@ -300,7 +316,7 @@ class ReportController extends Controller
             'buy' => $buy,
             // ce que les liens gardent : la periode (ou les jours du stock dormant), puis filtre, tri et recherche
             'periodState' => array_filter(($periodic ? $window['query'] : []) + [
-                'days' => $report === 'dormant' && $days !== SalesDashboard::DORMANT_DAYS ? (string) $days : null,
+                'days' => $dayChoices !== [] && $days !== Reports::DEFAULT_DAYS ? (string) $days : null,
                 'unit' => $report === 'days' ? $askedUnit : null,
             ]),
             'listState' => array_filter([

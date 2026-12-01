@@ -270,7 +270,7 @@ class ReportsTest extends TestCase
 
         // sur papier et dans le fichier pour Excel
         $html = $this->actingAs($karim)->get('/dashboard/reports/reorder/print')->assertOk()->getContent();
-        foreach (['Autres succursales', 'Setif 40 · Blida 12,50'] as $text) {
+        foreach (['Autres succursales', '<td class="else"><span><bdi>Setif</bdi> <span class="num">40</span></span><span><bdi>Blida</bdi> <span class="num">12,50</span></span></td>'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
         $this->assertStringNotContainsString('Alger', $html);
@@ -298,6 +298,73 @@ class ReportsTest extends TestCase
         }
         $csv = $this->actingAs($karim)->get('/dashboard/reports/reorder/export')->assertOk()->streamedContent();
         $this->assertStringNotContainsString('Setif', $csv);
+    }
+
+    public function test_the_recommended_items_are_out_of_stock_here_in_stock_elsewhere_and_really_moving(): void
+    {
+        [$token, $oran] = $this->register('Oran');
+        [, $setif] = $this->register('Setif');
+        // "aujourd'hui" = 04/11/2026. Chaque article : son stock a Oran, a Setif, et les jours (en arriere) de ses ventes a Oran
+        $items = [
+            'HOT1' => ['DISJONCTEUR 16A', -3, 5, range(0, 84, 7)],          // chaque semaine depuis 13 semaines : 100
+            'REG1' => ['ROULEMENT 6204', 0, 30, [1, 8, 15, 22, 29, 36]],    // 6 semaines sur 13 : 57
+            'ONCE1' => ['PERCEUSE 750W', 0, 10, [2]],                       // une seule (grosse) vente : jamais
+            'OLD1' => ['POMPE ANCIENNE', 0, 10, [60, 67, 74]],              // 3 semaines, mais il y a deux mois : 26
+            'NOWH' => ['VANNE 3/4', 0, 0, [1, 8, 15, 22, 29, 36]],          // nulle part ailleurs
+            'INSTK' => ['CABLE 2.5', 40, 10, [1, 8, 15, 22, 29, 36]],       // pas epuise ici
+        ];
+        $days = [];
+        $number = 500;
+        foreach ($items as $code => [$name, $here, $there, $ago]) {
+            $this->stock($oran, $code, $name, $here, 100, 150);
+            $this->stock($setif, $code, $name, $there);
+            foreach ($ago as $d) {
+                $qty = $code === 'ONCE1' ? 40 : 1;
+                $days[now()->subDays($d)->toDateString()][] = $this->bon(++$number, '10:00:00', 'C001', [['code' => $code, 'qty' => $qty, 'price' => 150, 'total' => 150 * $qty, 'position' => 1]]);
+            }
+        }
+        $this->send($token, 'sales', $days);
+        $all = [$oran->id, $setif->id];
+        BranchAccess::set($oran->id, 'stock', [$setif->id], $all);
+        $karim = $this->boss($oran);
+
+        // le plus demande d'abord : son indice, ses semaines, ses bons, son rythme sur 30 jours, son stock (Gescomm), ou le trouver
+        // (toute la page : chaque ligne porte le detail de "ailleurs" dans un <template> qui a son propre tableau)
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended')->assertOk()->getContent();
+        $table = substr($html, strpos($html, '<table class="list rep">'));
+        $this->assertMatchesRegularExpression('/DISJONCTEUR 16A.*score-cell strong.*>100<.*>13<.*\/ 13.*>4,33<.*class="qty negative">-3<.*Setif.*>5<'
+            .'.*ROULEMENT 6204.*>57<.*>6<.*\/ 13.*>2<.*class="qty zero">0<.*Setif.*>30</s', $table);
+        foreach (['PERCEUSE', 'POMPE ANCIENNE', 'VANNE 3/4', 'CABLE 2.5'] as $absent) {
+            $this->assertStringNotContainsString($absent, $table, $absent);
+        }
+        foreach ([__('reports.titles.recommended'), __('reports.cols.score'), __('reports.tiles.strong'), __('reports.days_label.recommended')] as $text) {
+            $this->assertStringContainsString(e($text), $html, $text);
+        }
+        // forte rotation seulement ; et sur 60 jours (9 semaines), le roulement monte a 73
+        $table = $this->table($this->actingAs($karim)->get('/dashboard/reports/recommended?f=strong')->assertOk()->getContent());
+        $this->assertStringContainsString('DISJONCTEUR', $table);
+        $this->assertStringNotContainsString('ROULEMENT', $table);
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended?days=60')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/ROULEMENT 6204.*>73<.*>6<.*\/ 9/s', substr($html, strpos($html, '<table class="list rep">')));
+
+        // l'onglet est dans les rapports du stock ; sur papier et pour Excel
+        $tabs = fn (string $html) => substr($html, strpos($html, '<nav class="tabs"'), strpos($html, '</nav>', strpos($html, '<nav class="tabs"')) - strpos($html, '<nav class="tabs"'));
+        $this->assertStringContainsString(e(__('reports.tabs.recommended')), $tabs($this->actingAs($karim)->get('/dashboard/reports/reorder')->assertOk()->getContent()));
+        $html = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
+        foreach (['Rotation calculée sur les 90 derniers jours', '<bdi>Setif</bdi> <span class="num">5</span>', '>100<', '>4,33<', 'Indice de rotation'] as $text) {
+            $this->assertStringContainsString($text, $html, $text);
+        }
+        $this->assertStringNotContainsString('Semaines avec vente', $html);
+        $csv = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/export')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Indice de rotation";"Semaines avec vente"', $csv);
+        $this->assertStringContainsString('"DISJONCTEUR 16A";100;13;13;4,33;-3,00;5,00;"Setif: 5";', $csv);
+
+        // un compte qui ne voit le stock d'aucune autre branche : pas d'onglet, et la page dit pourquoi
+        BranchAccess::set($oran->id, 'stock', [], $all);
+        $this->assertStringNotContainsString(e(__('reports.tabs.recommended')), $tabs($this->actingAs($karim)->get('/dashboard/reports/reorder')->assertOk()->getContent()));
+        $html = $this->actingAs($karim)->get('/dashboard/reports/recommended')->assertOk()->getContent();
+        $this->assertStringContainsString(e(__('reports.alone')), $html);
+        $this->assertStringNotContainsString('DISJONCTEUR', $html);
     }
 
     public function test_customers_suppliers_their_debts_days_and_sellers(): void
@@ -405,7 +472,7 @@ class ReportsTest extends TestCase
 
         // Karim voit le stock de Setif (ouvert par defaut), pas ses ventes : aucun rapport ne le montre
         $karim = $this->boss($oran);
-        foreach (['products', 'days', 'customers', 'sellers', 'branches', 'dormant', 'reorder', 'stock', 'bought', 'suppliers', 'receivable', 'payable'] as $report) {
+        foreach (['products', 'days', 'customers', 'sellers', 'branches', 'dormant', 'reorder', 'recommended', 'stock', 'bought', 'suppliers', 'receivable', 'payable'] as $report) {
             foreach (['', '/print', '/export'] as $form) {
                 $response = $this->actingAs($karim)->get('/dashboard/reports/'.$report.$form.'?period=all')->assertOk();
                 $content = $form === '/export' ? $response->streamedContent() : $response->getContent();
@@ -447,7 +514,13 @@ class ReportsTest extends TestCase
             $this->assertStringContainsString($text, $html, $text);
         }
         $this->assertMatchesRegularExpression('/GONE1.*TUBE CUIVRE 14.*BOULON 8\*20/s', $html);
-        $this->assertStringContainsString('size: A4 landscape', $html);
+        // A4 en portrait, et seulement les colonnes les plus utiles (l'ecran et l'export les ont toutes)
+        $this->assertStringContainsString('size: A4;', $html);
+        $head = substr($html, strpos($html, '<table class="grid">'), strpos($html, '</thead>') - strpos($html, '<table class="grid">'));
+        $this->assertMatchesRegularExpression('/>Code<.*>Désignation<.*>Net<.*>Montant<.*>Bénéfice<.*>Stock actuel</s', $head);
+        foreach (['>Classe<', '>Vendu<', '>Retours<', '>Bons<', '>Part<', '>Marge<', 'Dernière vente'] as $absent) {
+            $this->assertStringNotContainsString($absent, $head, $absent);
+        }
         // un rapport sans periode : son etat a la date d'aujourd'hui, et le filtre choisi
         $html = $this->actingAs($boss)->get('/dashboard/reports/dormant/print?f=never&lang=ar')->assertOk()->getContent();
         foreach ([__('reports.titles.dormant'), 'VANNE NEUVE', '04/11/2026', __('reports.filters.never')] as $text) {
