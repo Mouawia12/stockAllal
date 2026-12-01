@@ -107,6 +107,8 @@
             .doc-title { max-width: none; }
             body { background: #fff; }
         }
+        /* .paper-only : seulement sur le papier et dans le PDF (ses feuilles ne sont pas main.sheet) */
+        @media screen { main.sheet .paper-only { display: none; } }
         @media print {
             body { background: none; }
             .noprint { display: none !important; }

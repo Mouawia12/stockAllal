@@ -63,10 +63,11 @@
                 'text' => '<td><bdi>'.e($v ?? $R['unknown']).'</bdi></td>',
                 'class' => '<td>'.e($v ? strtoupper($v) : '').'</td>',
                 'weeks' => '<td class="n"><span class="num">'.e($v.' / '.($r['of'] ?? '')).'</span></td>',
-                // la quantite a demander, corrigee a la main avant d'imprimer (le script en bas de page), et avant elle, a
-                // l'ecran seulement (noprint), combien en tient un carton : la quantite passe alors a des cartons entiers
-                'order' => '<td class="n carton noprint"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="'.e($r['key']).'"></b>'
-                    .'<span class="times"></span></td><td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.e($r['branch_id'].'|'.$r['key'])
+                // la quantite a demander, corrigee a la main avant d'imprimer (le script en bas de page), et avant elle
+                // combien en tient un carton : la quantite passe alors a des cartons entiers. A l'ecran la case a remplir
+                // (noprint) ; sur le papier et dans le PDF "8 × 20" (8 cartons de 20, paper-only) pour qui prepare
+                'order' => '<td class="n carton"><b class="num noprint" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="'.e($r['key']).'"></b>'
+                    .'<span class="times noprint"></span><span class="num paper-only"></span></td><td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.e($r['branch_id'].'|'.$r['key'])
                     .'" data-suggested="'.e($qty($v)).'">'.e($qty($v)).'</b></td>',
                 default => '<td class="n">'.($col['strong'] ? '<b class="num">' : '<span class="num">').e($write($col, $v)).($col['strong'] ? '</b>' : '</span>').'</td>',
             };
@@ -104,6 +105,10 @@
         main.sheet td.carton b[contenteditable]:focus:empty::before { content: ""; }
         main.sheet td.carton .times { display: inline-block; min-width: 8mm; margin-inline-start: 1.5mm; color: #5b6975; font-size: .9em; direction: ltr; unicode-bidi: isolate; text-align: start; }
         main.sheet th.carton { color: #5b6975; font-weight: 500; }
+    }
+    /* sur le papier : le nombre de cartons et ce qu'en tient un, "8 × 20" */
+    table.grid td.carton .paper-only { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-weight: 600; }
+    @media screen {
         main.sheet tr.noprint td { opacity: .4; }
         main.sheet tr.noprint td:not(.order) { text-decoration: line-through; }
     }
@@ -172,7 +177,7 @@
                     <th>{{ $R['cols']['code'] }}</th>
                     <th style="width: 100%">{{ $R['cols'][$col['type'] === 'item' ? 'designation' : $col['label']] }}</th>
                 @else
-                    @if ($col['type'] === 'order')<th class="n carton noprint">{{ $R['cols']['carton'] }}</th>@endif
+                    @if ($col['type'] === 'order')<th class="n carton"><span class="noprint">{{ $R['cols']['carton'] }}</span><span class="paper-only">{{ $R['cols']['cartons'] }}</span></th>@endif
                     <th @class(['n' => $numeric($col)])>{{ $R['cols'][$col['label']] }}</th>
                 @endif
             @endforeach
@@ -215,7 +220,8 @@
 (() => {
     // "منصوح بها" : corriger une quantite avant d'imprimer. Entree / fleches : la case du dessous / dessus ; Echap : la
     // quantite proposee (ou plus de carton). 0 : la ligne reste a l'ecran (barree) mais ne s'imprime pas.
-    // "في الكرتون" (a l'ecran seulement) : la quantite passe au nombre de cartons entiers au-dessus, "× 5" dit combien.
+    // "في الكرتون" : la quantite passe au nombre de cartons entiers au-dessus, "× 5" dit combien ; sur le papier et dans le
+    // PDF, "5 × 20". Aucun carton connu : la colonne ne va pas sur le papier.
     // La quantite tapee est gardee dans l'onglet (sessionStorage) ; le carton d'un article, sur ce poste (localStorage) :
     // c'est une donnee de l'article, la meme a chaque commande.
     const read = (store, key) => { try { return window[store].getItem(key); } catch (e) { return null; } };
@@ -233,8 +239,14 @@
     };
     const lines = [...document.querySelectorAll('td.order b[data-order]')].map(qty => {
         const row = qty.closest('tr');
-        return {row, qty, box: row.querySelector('td.carton b[data-carton]'), times: row.querySelector('td.carton .times'), suggested: number(qty.dataset.suggested)};
+        return {row, qty, box: row.querySelector('td.carton b[data-carton]'), times: row.querySelector('td.carton .times'),
+            paper: row.querySelector('td.carton .paper-only'), suggested: number(qty.dataset.suggested)};
     });
+    // la colonne des cartons sur le papier : seulement si au moins une ligne imprimee en a
+    const paperColumn = () => {
+        const used = lines.some(l => l.paper.textContent !== '' && !l.row.classList.contains('noprint'));
+        document.querySelectorAll('table.grid th.carton, table.grid td.carton').forEach(cell => cell.classList.toggle('noprint', !used));
+    };
     // la numerotation suit les lignes imprimees, groupe par groupe ; un groupe sans ligne ne s'imprime pas
     const renumber = () => {
         let n = 0;
@@ -258,6 +270,7 @@
         line.qty.classList.toggle('changed', v !== line.suggested);
         line.row.classList.toggle('noprint', v === 0);
         line.times.textContent = per > 0 && v > 0 ? '× ' + show(v / per) : '';
+        line.paper.textContent = per > 0 && v > 0 ? show(v / per) + ' × ' + show(per) : '';
     };
     const setBase = (line, value) => {
         line.base = value;
@@ -278,7 +291,7 @@
     };
     const editable = (cell, done, escape) => {
         cell.addEventListener('focus', () => { cell.dataset.before = cell.textContent; getSelection().selectAllChildren(cell); });
-        cell.addEventListener('blur', () => { if (cell.textContent !== cell.dataset.before) done(number(cell.textContent)); renumber(); });
+        cell.addEventListener('blur', () => { if (cell.textContent !== cell.dataset.before) done(number(cell.textContent)); renumber(); paperColumn(); });
         cell.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
@@ -309,6 +322,7 @@
         editable(line.box, value => setCarton(line.box.dataset.carton, value), () => setCarton(line.box.dataset.carton, 0));
     });
     renumber();
+    paperColumn();
 })();
 </script>
 @endpush

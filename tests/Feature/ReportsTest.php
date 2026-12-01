@@ -362,8 +362,11 @@ class ReportsTest extends TestCase
             '<td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.$oran->id.'|HOT1" data-suggested="5">5</b></td>',
             'data-order="'.$oran->id.'|REG1" data-suggested="2">2</b>', 'sessionStorage',
             // a l'ecran seulement : combien en tient un carton (gardee sur le poste), la quantite passe a des cartons entiers
-            '<th class="n carton noprint">Qté / carton</th>',
-            '<td class="n carton noprint"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="HOT1"></b><span class="times"></span></td><td class="n order">',
+            '<th class="n carton"><span class="noprint">Qté / carton</span><span class="paper-only">Cartons</span></th>',
+            '<td class="n carton"><b class="num noprint" contenteditable="true" spellcheck="false" inputmode="decimal" data-carton="HOT1"></b>'
+                .'<span class="times noprint"></span><span class="num paper-only"></span></td><td class="n order">',
+            // sur le papier et dans le PDF : "8 × 20", et pas de colonne quand aucun carton n'est connu
+            "show(v / per) + ' × ' + show(per)", 'paperColumn()',
             "'carton:' + key", 'Math.ceil(line.base / per'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }

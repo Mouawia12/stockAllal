@@ -145,6 +145,7 @@ return [
         'monthly' => 'Rythme mensuel',
         'order' => 'Qté à commander',
         'carton' => 'Qté / carton',
+        'cartons' => 'Cartons',
         'elsewhere' => 'Autres succursales',
         'elsewhere_qty' => 'Quantité ailleurs',
         'price_retail' => 'Prix de détail',
@@ -240,7 +241,7 @@ return [
         'as_of' => 'État au :date',
         'dormant' => 'Pas vendu depuis :days jours',
         'recommended' => 'Rotation calculée sur les :days derniers jours',
-        'order_note' => 'Cette feuille est une commande pour l\'autre succursale : cliquez sur une « Qté à commander » pour la corriger, et tapez la « Qté / carton » pour l\'arrondir à des cartons entiers. La case carton ne s\'imprime pas et n\'est pas dans le PDF ; 0 retire la ligne de la feuille.',
+        'order_note' => 'Cette feuille est une commande pour l\'autre succursale : cliquez sur une « Qté à commander » pour la corriger, et tapez la « Qté / carton » pour l\'arrondir à des cartons entiers ; le nombre de cartons s\'imprime à côté (8 × 20). 0 retire la ligne de la feuille.',
         'source' => 'Marchandise de : :name',
     ],
 ];
