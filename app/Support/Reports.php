@@ -154,19 +154,20 @@ final class Reports
     }
 
     /**
-     * Les menus de la barre du haut : chaque groupe et le premier de ses rapports que le compte peut ouvrir.
+     * Les menus deroulants de la barre du haut, facon Odoo (layouts/app) : chaque groupe et ses rapports que le compte
+     * peut ouvrir. "مقارنة الفروع" seulement avec plusieurs branches de ventes ($several), "منصوح بها" seulement s'il voit
+     * le stock d'une autre branche ($elsewhere), comme les onglets de la page.
      *
-     * @return array<string, string>
+     * @return array<string, list<string>>
      */
-    public static function menu(bool $sale, bool $buy): array
+    public static function menuItems(bool $sale, bool $buy, bool $several, bool $elsewhere): array
     {
         $menu = [];
         foreach (self::GROUPS as $group => $reports) {
-            foreach ($reports as $report) {
-                if (self::allowed($report, $sale, $buy)) {
-                    $menu[$group] = $report;
-                    break;
-                }
+            $items = array_values(array_filter($reports, fn (string $r) => self::allowed($r, $sale, $buy)
+                && ($r !== 'branches' || $several) && ($r !== 'recommended' || $elsewhere)));
+            if ($items !== []) {
+                $menu[$group] = $items;
             }
         }
 

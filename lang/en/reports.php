@@ -3,6 +3,8 @@
 // "التقارير" of the dashboard (ReportController, App\Support\Reports, reports/index, print/report). Same keys as lang/ar.
 return [
     'nav' => ['overview' => 'Overview'],
+    // les menus deroulants de la barre du haut (layouts/app) : courts, la barre tient sur une ligne
+    'menu' => ['sales' => 'Sales', 'stock' => 'Stock', 'purchases' => 'Purchases', 'debts' => 'Debts'],
     // the menus of the top bar
     'groups' => [
         'sales' => 'Sales reports',

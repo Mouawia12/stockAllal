@@ -3,6 +3,8 @@
 // "التقارير" في لوحة القيادة (ReportController, App\Support\Reports, reports/index, print/report). نفس المفاتيح في lang/fr و lang/en.
 return [
     'nav' => ['overview' => 'نظرة عامة'],
+    // les menus deroulants de la barre du haut (layouts/app) : courts, la barre tient sur une ligne
+    'menu' => ['sales' => 'المبيعات', 'stock' => 'المخزون', 'purchases' => 'المشتريات', 'debts' => 'الديون'],
     // القوائم في الشريط العلوي
     'groups' => [
         'sales' => 'تقارير المبيعات',

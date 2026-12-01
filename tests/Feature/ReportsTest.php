@@ -449,6 +449,38 @@ class ReportsTest extends TestCase
         $this->assertStringNotContainsString('Alger', $html);
     }
 
+    public function test_the_top_bar_has_one_dropdown_per_group_of_reports(): void
+    {
+        [, $oran] = $this->oran();
+        [, $setif] = $this->register('Setif');
+        $karim = $this->boss($oran);
+        $nav = function (string $html): string {
+            $start = strpos($html, '<nav>');
+
+            return substr($html, $start, strpos($html, '</nav>', $start) - $start);
+        };
+
+        // comme Odoo : la vue d'ensemble, puis un menu deroulant par groupe ; celui du rapport ouvert est allume
+        $bar = $nav($this->actingAs($karim)->get('/dashboard/reports/reorder')->assertOk()->getContent());
+        $this->assertSame(4, substr_count($bar, '<details class="drop nav-drop">'));
+        $this->assertMatchesRegularExpression('/<summary class="on">'.preg_quote(__('reports.menu.stock'), '/').'<svg/', $bar);
+        $this->assertMatchesRegularExpression('/<a href="'.preg_quote(route('dashboard.reports', ['report' => 'reorder']), '/').'" class="on"\s+aria-current="page"\s*>'
+            .preg_quote(e(__('reports.titles.reorder')), '/').'<\/a>/', $bar);
+        foreach (['products', 'days', 'dormant', 'recommended', 'stock', 'receivable', 'payable'] as $report) {
+            $this->assertStringContainsString(e(__('reports.titles.'.$report)), $bar, $report);
+        }
+        // une seule branche de ventes : pas de comparaison des branches ; plus de bande qui defile
+        $this->assertStringNotContainsString(e(__('reports.titles.branches')), $bar);
+        $this->assertStringNotContainsString('overflow-x: auto; }', substr($this->actingAs($karim)->get('/dashboard')->getContent(), 0, 3000));
+
+        // sans le stock d'une autre branche, pas de "منصوح بها" ; le directeur des deux branches a la comparaison
+        BranchAccess::set($oran->id, 'stock', [], [$oran->id, $setif->id]);
+        $this->assertStringNotContainsString(e(__('reports.titles.recommended')), $nav($this->actingAs($karim)->get('/dashboard')->getContent()));
+        $owner = User::factory()->owner()->create();
+        $owner->branches()->attach([$oran->id, $setif->id]);
+        $this->assertStringContainsString(e(__('reports.titles.branches')), $nav($this->actingAs($owner)->get('/dashboard')->getContent()));
+    }
+
     public function test_customers_suppliers_their_debts_days_and_sellers(): void
     {
         [, $oran] = $this->oran();

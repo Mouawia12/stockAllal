@@ -23,10 +23,19 @@
         header .launcher svg { width: 20px; height: 20px; }
         header .app-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; color: var(--text); white-space: nowrap; margin-inline-end: 10px; }
         header .app-title svg { width: 26px; height: 26px; display: block; }
-        header nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; }
-        header nav a { color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
-        header nav a:hover { background: var(--row-hover); color: var(--text); }
-        header nav a.on { color: var(--text); background: var(--accent-soft); }
+        /* les menus : des liens, ou (لوحة القيادة) des menus deroulants facon Odoo ; jamais une bande qui defile : trop longs,
+           ils passent a la ligne */
+        header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1; min-width: 0; }
+        header nav a, header nav summary { color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+        header nav a:hover, header nav summary:hover, header nav details[open] > summary { background: var(--row-hover); color: var(--text); }
+        header nav a.on, header nav summary.on { color: var(--text); background: var(--accent-soft); }
+        header nav summary { display: inline-flex; align-items: center; gap: 4px; }
+        header nav summary .chev { width: 14px; height: 14px; flex: none; opacity: .65; transition: transform .15s; }
+        header nav details[open] > summary .chev { transform: rotate(180deg); }
+        .nav-drop .drop-menu { inset-inline-start: 0; inset-inline-end: auto; min-width: 240px; gap: 1px; }
+        .nav-drop .drop-menu a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); white-space: nowrap; }
+        .nav-drop .drop-menu a:hover { background: var(--row-hover); }
+        .nav-drop .drop-menu a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
         header .tools { display: flex; align-items: center; gap: 4px; flex: none; }
         header .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
         header .icon-btn:hover { background: var(--row-hover); color: var(--text); }
@@ -102,8 +111,11 @@
             td, th { padding: 7px 6px; }
             header .in { flex-wrap: wrap; gap: 4px 6px; }
             header .app-title { flex: 1; min-width: 0; }
-            /* deuxieme ligne : les menus de l'application */
+            /* deuxieme ligne : les menus de l'application ; un menu deroulant prend toute la largeur sous la barre */
             header nav { order: 5; flex-basis: 100%; }
+            .nav-drop { position: static; }
+            .nav-drop .drop-menu { inset-inline: 8px; min-width: 0; }
+            .nav-drop .drop-menu a { white-space: normal; }
         }
     </style>
     @stack('head')
@@ -137,10 +149,22 @@
         @endif
         <nav>
             @if ($current === 'dashboard')
-                {{-- la vue d'ensemble, puis les rapports par menu (le premier que le compte peut ouvrir) --}}
+                {{-- la vue d'ensemble, puis un menu deroulant par groupe de rapports, facon Odoo (App\Support\Reports::menuItems) --}}
+                @php
+                    $menuSales = $user->salesBranchIds();
+                    $menus = App\Support\Reports::menuItems($user->can('prices.sale'), $user->can('prices.buy'),
+                        $menuSales === null || count($menuSales) > 1, App\Support\BranchScope::choices($user)->count() > 1);
+                @endphp
                 <a href="{{ route('dashboard.index') }}" class="{{ $reportNow === null ? 'on' : '' }}">{{ __('reports.nav.overview') }}</a>
-                @foreach (App\Support\Reports::menu($user->can('prices.sale'), $user->can('prices.buy')) as $menuGroup => $menuReport)
-                    <a href="{{ route('dashboard.reports', ['report' => $menuReport]) }}" class="{{ $reportNow !== null && App\Support\Reports::groupOf($reportNow) === $menuGroup ? 'on' : '' }}">{{ __("reports.groups.{$menuGroup}") }}</a>
+                @foreach ($menus as $menuGroup => $menuReports)
+                    <details class="drop nav-drop">
+                        <summary @class(['on' => in_array($reportNow, $menuReports, true)])>{{ __("reports.menu.{$menuGroup}") }}<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+                        <div class="drop-menu">
+                            @foreach ($menuReports as $menuReport)
+                                <a href="{{ route('dashboard.reports', ['report' => $menuReport]) }}" @class(['on' => $reportNow === $menuReport]) @if ($reportNow === $menuReport) aria-current="page" @endif>{{ __("reports.titles.{$menuReport}") }}</a>
+                            @endforeach
+                        </div>
+                    </details>
                 @endforeach
             @elseif ($current === 'stock')
                 <a href="{{ route('stock.index') }}" class="{{ request()->routeIs('stock.*') ? 'on' : '' }}">{{ __('common.nav.search') }}</a>
@@ -249,6 +273,12 @@
             const d = e.target;
             if (d.matches?.('details.drop') && d.open) (d.querySelector('.drop-menu > .on') || entries(d)[0])?.focus();
         }, true);
+        // comme Odoo : un menu de la barre ouvert, passer la souris sur un autre l'ouvre a sa place
+        document.addEventListener('mouseover', e => {
+            const next = e.target.closest?.('header nav details.nav-drop');
+            const open = drops().find(d => d.open);
+            if (next && open && open !== next && open.matches('.nav-drop')) { open.open = false; next.open = true; }
+        });
         document.addEventListener('keydown', e => {
             const open = drops().find(d => d.open);
             if (!open) return;

@@ -3,6 +3,8 @@
 // "التقارير" du tableau de bord (ReportController, App\Support\Reports, reports/index, print/report). Memes cles que lang/ar.
 return [
     'nav' => ['overview' => 'Vue d\'ensemble'],
+    // les menus deroulants de la barre du haut (layouts/app) : courts, la barre tient sur une ligne
+    'menu' => ['sales' => 'Ventes', 'stock' => 'Stock', 'purchases' => 'Achats', 'debts' => 'Dettes'],
     // les menus de la barre du haut
     'groups' => [
         'sales' => 'Rapports des ventes',
