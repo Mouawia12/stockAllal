@@ -156,6 +156,10 @@
                                     {{-- l'indice de mouvement sur 100 ("منصوح بها") --}}
                                     <span @class(['score-cell', 'strong' => $v >= Reports::MOVE_STRONG]) title="{{ $R['score_of'] }}"><span class="num">{{ $n0($v) }}</span><span class="share" aria-hidden="true"><i style="--w: {{ min(100, max(0, (float) $v)) }}%"></i></span></span>
                                     @break
+                                @case('order')
+                                    {{-- "منصوح بها" : la quantite a demander (corrigee sur la page d'impression) --}}
+                                    <b class="num">{{ $qty($v) }}</b>
+                                    @break
                                 @case('weeks')
                                     {{-- les semaines ou il s'est vendu, sur celles de la duree : "9 / 13" de gauche a droite, meme en arabe --}}
                                     <span class="wk"><span class="num">{{ $n0($v) }}</span><span class="of"> / {{ $n0($r['of'] ?? null) }}</span></span>

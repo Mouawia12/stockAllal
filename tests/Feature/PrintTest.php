@@ -104,6 +104,27 @@ class PrintTest extends TestCase
         $this->assertStringNotContainsString('Remise %', $this->actingAs($karim)->get('/sales/'.$this->bon(183)->id.'/print')->getContent());
     }
 
+    public function test_every_print_page_offers_the_same_sheet_as_a_pdf_file(): void
+    {
+        [$token, $oran] = $this->register('Oran');
+        $this->history($token);
+        $karim = User::factory()->inBranch($oran)->withPermissions(['sales.view', 'prices.sale'])->create();
+
+        // le bouton, ses feuilles et leurs marges (celles de @page), le nom du fichier ; le script vient au premier clic
+        $html = $this->actingAs($karim)->get('/sales/'.$this->bon(184)->id.'/print')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<button type="button" class="btn" id="print-pdf" data-src="[^"]*\/print-pdf\.js\?v=\d+"\s+data-size="A4" data-margin="11 12 13"/', $html);
+        $this->assertStringContainsString('<span class="label">Télécharger le PDF</span>', $html);
+        $this->assertStringContainsString('id="pdf-note" role="status" hidden', $html);
+        $this->assertStringNotContainsString('<script src', $html);
+        $html = $this->actingAs($karim)->get('/sales/'.$this->bon(184)->id.'/print?size=a5')->assertOk()->getContent();
+        $this->assertStringContainsString('data-size="A5" data-margin="8 8 11"', $html);
+
+        $script = file_get_contents(public_path('print-pdf.js'));
+        foreach (['window.printPdf', 'foreignObject', '/Filter /DCTDecode'] as $part) {
+            $this->assertStringContainsString($part, $script, $part);
+        }
+    }
+
     public function test_without_the_price_permission_a_bon_prints_without_any_price_and_cannot_ask_for_them(): void
     {
         [$token, $oran] = $this->register('Oran');

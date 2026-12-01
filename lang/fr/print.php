@@ -4,6 +4,10 @@
 return [
     'print' => 'Imprimer',
     'close' => 'Fermer',
+    'pdf' => 'Télécharger le PDF',
+    'pdf_title' => 'Enregistrer la même feuille en fichier PDF',
+    'pdf_busy' => 'PDF en cours… :page / :pages',
+    'pdf_failed' => 'Impossible de créer le PDF ici. Utilisez « Imprimer » puis choisissez « Enregistrer au format PDF ».',
     'language' => 'Langue',
     'size' => 'Format',
     'prices' => 'Prix',

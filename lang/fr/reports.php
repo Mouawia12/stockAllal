@@ -49,7 +49,7 @@ return [
         'branches' => 'Chaque succursale sur la période : ses ventes, sa part, ses achats, et son stock maintenant.',
         'dormant' => 'Articles en stock dont rien ne s\'est vendu dans leur succursale depuis la durée choisie, avec leur valeur au prix d\'achat.',
         'reorder' => 'Articles vendus sur la période, dont le stock est maintenant à zéro, négatif ou au seuil d\'alerte dans la même succursale. Si vous voyez le stock d\'autres succursales, chaque article indique où il se trouve et en quelle quantité.',
-        'recommended' => 'Articles qui se vendent régulièrement dans la succursale mais y sont épuisés (stock à zéro ou négatif), et qu\'une autre succursale que vous voyez a en stock. Indice de rotation sur 100 : 50 pour la régularité (semaines avec une vente parmi celles de la durée), 30 pour le nombre de bons (un bon par semaine = la note pleine), 20 pour la dernière vente (pleine jusqu\'à 14 jours, plus rien après 90). Un article apparaît s\'il s\'est vendu au moins 3 semaines différentes avec un indice de 50 ou plus : une vente isolée n\'y entre jamais.',
+        'recommended' => 'Articles qui se vendent régulièrement dans la succursale mais y sont épuisés (stock à zéro ou négatif), et qu\'une autre succursale que vous voyez a en stock. Indice de rotation sur 100 : 50 pour la régularité (semaines avec une vente parmi celles de la durée), 30 pour le nombre de bons (un bon par semaine = la note pleine), 20 pour la dernière vente (pleine jusqu\'à 14 jours, plus rien après 90). Un article apparaît s\'il s\'est vendu au moins 3 semaines différentes avec un indice de 50 ou plus : une vente isolée n\'y entre jamais. Qté à commander = ce qui s\'en vend en 30 jours, arrondi au-dessus, sans dépasser ce qu\'en ont les autres succursales ; elle se corrige sur la page d\'impression avant d\'imprimer ou de télécharger le PDF.',
         'stock' => 'Ce qui est en stock maintenant, article par article, et sa valeur au prix d\'achat et au prix de détail.',
         'bought' => 'Chaque article acheté sur la période : quantité, retours, montant et sa part des achats.',
         'suppliers' => 'Chaque fournisseur qui a un bon d\'achat sur la période : ses bons, son montant, et ce qui lui a été versé sur la même période.',
@@ -140,6 +140,7 @@ return [
         'score' => 'Indice de rotation',
         'weeks' => 'Semaines avec vente',
         'monthly' => 'Rythme mensuel',
+        'order' => 'Qté à commander',
         'elsewhere' => 'Autres succursales',
         'elsewhere_qty' => 'Quantité ailleurs',
         'price_retail' => 'Prix de détail',
@@ -235,5 +236,6 @@ return [
         'as_of' => 'État au :date',
         'dormant' => 'Pas vendu depuis :days jours',
         'recommended' => 'Rotation calculée sur les :days derniers jours',
+        'order_note' => 'Cette feuille est une commande pour l\'autre succursale : cliquez sur une « Qté à commander » pour la corriger avant d\'imprimer ou de télécharger le PDF. 0 retire la ligne de la feuille.',
     ],
 ];

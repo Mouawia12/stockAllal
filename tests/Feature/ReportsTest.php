@@ -332,8 +332,12 @@ class ReportsTest extends TestCase
         // (toute la page : chaque ligne porte le detail de "ailleurs" dans un <template> qui a son propre tableau)
         $html = $this->actingAs($karim)->get('/dashboard/reports/recommended')->assertOk()->getContent();
         $table = substr($html, strpos($html, '<table class="list rep">'));
-        $this->assertMatchesRegularExpression('/DISJONCTEUR 16A.*score-cell strong.*>100<.*>13<.*\/ 13.*>4,33<.*class="qty negative">-3<.*Setif.*>5<'
-            .'.*ROULEMENT 6204.*>57<.*>6<.*\/ 13.*>2<.*class="qty zero">0<.*Setif.*>30</s', $table);
+        // (la quantite a demander : 30 jours de vente arrondis au-dessus, au plus ce qu'ont les autres : 4,33 -> 5, 2 -> 2)
+        // (une ligne a la fois : la page entiere ferait renoncer PCRE)
+        $row = fn (string $name) => substr($table, strpos($table, $name), 2500);
+        $this->assertLessThan(strpos($table, 'ROULEMENT 6204'), strpos($table, 'DISJONCTEUR 16A'));
+        $this->assertMatchesRegularExpression('/score-cell strong.*?>100<.*?>13<.*?\/ 13.*?>4,33<.*?<b class="num">5<\/b>.*?class="qty negative">-3<.*?Setif.*?>5</s', $row('DISJONCTEUR 16A'));
+        $this->assertMatchesRegularExpression('/>57<.*?>6<.*?\/ 13.*?>2<.*?<b class="num">2<\/b>.*?class="qty zero">0<.*?Setif.*?>30</s', $row('ROULEMENT 6204'));
         foreach (['PERCEUSE', 'POMPE ANCIENNE', 'VANNE 3/4', 'CABLE 2.5'] as $absent) {
             $this->assertStringNotContainsString($absent, $table, $absent);
         }
@@ -351,25 +355,28 @@ class ReportsTest extends TestCase
         $tabs = fn (string $html) => substr($html, strpos($html, '<nav class="tabs"'), strpos($html, '</nav>', strpos($html, '<nav class="tabs"')) - strpos($html, '<nav class="tabs"'));
         $this->assertStringContainsString(e(__('reports.tabs.recommended')), $tabs($this->actingAs($karim)->get('/dashboard/reports/reorder')->assertOk()->getContent()));
         $html = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
-        // sur papier : ce qui manque et ou le prendre, la quantite la-bas en gras ; ni indice, ni rythme, ni semaines
-        foreach (['Rotation calculée sur les 90 derniers jours', 'DISJONCTEUR 16A', '<bdi>Setif</bdi><i></i><b class="num">5</b>'] as $text) {
+        // sur papier : la commande pour l'autre branche, l'article et la quantite a demander, qu'on corrige avant d'imprimer
+        foreach (['Rotation calculée sur les 90 derniers jours', 'DISJONCTEUR 16A', e(__('reports.print.order_note', [], 'fr')),
+            '<td class="n order"><b class="num" contenteditable="true" spellcheck="false" inputmode="decimal" data-order="'.$oran->id.'|HOT1" data-suggested="5">5</b></td>',
+            'data-order="'.$oran->id.'|REG1" data-suggested="2">2</b>', 'sessionStorage'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
         $head = substr($html, strpos($html, '<table class="grid">'), strpos($html, '</thead>') - strpos($html, '<table class="grid">'));
-        $this->assertMatchesRegularExpression('/>Code<.*>Désignation<.*>Stock actuel<.*>Autres succursales</s', $head);
-        foreach (['Indice de rotation', 'Rythme mensuel', 'Semaines avec vente', 'Succursale<'] as $absent) {
+        $this->assertMatchesRegularExpression('/>Code<.*>Désignation<.*>Qté à commander</s', $head);
+        foreach (['Indice de rotation', 'Rythme mensuel', 'Semaines avec vente', 'Succursale<', 'Stock actuel', 'Autres succursales'] as $absent) {
             $this->assertStringNotContainsString($absent, $head, $absent);
         }
+        $this->assertStringNotContainsString('Forte rotation (75 et plus)', $html);
         $csv = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/export')->assertOk()->streamedContent();
-        $this->assertStringContainsString('"Indice de rotation";"Semaines avec vente"', $csv);
-        $this->assertStringContainsString('"DISJONCTEUR 16A";100;13;13;4,33;-3,00;5,00;"Setif: 5";', $csv);
+        $this->assertStringContainsString('"Indice de rotation";"Semaines avec vente";Bons;"Rythme mensuel";"Qté à commander";"Stock actuel"', $csv);
+        $this->assertStringContainsString('"DISJONCTEUR 16A";100;13;13;4,33;5,00;-3,00;5,00;"Setif: 5";', $csv);
 
         // plusieurs branches (le directeur) : sur papier pas de colonne branche, les lignes sous le nom de la leur
         $owner = User::factory()->owner()->create();
         $owner->branches()->attach($all);
         $this->assertStringContainsString(e(__('reports.cols.branch')), $this->actingAs($owner)->get('/dashboard/reports/recommended')->assertOk()->getContent());
         $html = $this->actingAs($owner)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="5"><span class="group-in"><bdi>Oran<\/bdi>.*2 lignes.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
+        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="4"><span class="group-in"><bdi>Oran<\/bdi><\/span><\/th><\/tr>.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
         $this->assertStringNotContainsString('>Succursale<', $html);
 
         // un compte qui ne voit le stock d'aucune autre branche : pas d'onglet, et la page dit pourquoi

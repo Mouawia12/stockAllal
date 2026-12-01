@@ -4,6 +4,10 @@
 return [
     'print' => 'طباعة',
     'close' => 'إغلاق',
+    'pdf' => 'تنزيل PDF',
+    'pdf_title' => 'حفظ نفس الورقة كملف PDF',
+    'pdf_busy' => 'تحضير PDF… :page / :pages',
+    'pdf_failed' => 'تعذّر إنشاء ملف PDF هنا. استعمل «طباعة» ثم اختر «حفظ بصيغة PDF».',
     'language' => 'اللغة',
     'size' => 'المقاس',
     'prices' => 'الأسعار',

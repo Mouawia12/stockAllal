@@ -4,6 +4,8 @@
     Encre noire seulement : le papier n'imprime ni les fonds ni les couleurs, et rouge / jaune disent deja "stock 0 / negatif".
     La page donne : $pageTitle (rappele en bas de chaque page), $back (ou revenir), $pageSize (A4, A5, A4 landscape).
     ?auto=1 : ouvre la fenetre d'impression au chargement (le bouton d'un bon).
+    "تنزيل PDF" : le meme document en fichier PDF, fait dans le navigateur (public/print-pdf.js, charge au premier clic) :
+    memes feuilles, memes marges, meme pied de page ; rien ne tourne sur le serveur.
 --}}
 @php
     $pageSize ??= 'A4';
@@ -13,6 +15,9 @@
     // le titre dans le CSS de @page : une chaine CSS, jamais du HTML (un nom de branche vient de l'agent)
     $cssTitle = '"'.str_replace(['\\', '"', '<', "\n", "\r"], ['\\\\', '\\"', '\\3C ', ' ', ' '], $pageTitle).'"';
     $narrow = str_starts_with($pageSize, 'A5');
+    // le fichier PDF : son nom (le titre et le jour), ses feuilles et leurs marges (celles de @page ci-dessous, en mm)
+    $pdfName = $pageTitle.' '.now()->format('Y-m-d');
+    $pdfTexts = ['busy' => __('print.pdf_busy'), 'failed' => __('print.pdf_failed')];
 @endphp
 <!doctype html>
 <html lang="{{ $locale }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
@@ -84,6 +89,8 @@
         .tools .go { background: var(--tool); border-color: var(--tool); color: #fff; font-weight: 600; }
         .tools .go:hover { background: var(--tool); filter: brightness(1.1); }
         .tools .go svg { width: 18px; height: 18px; }
+        .tools #print-pdf svg { width: 17px; height: 17px; }
+        .tools button:disabled { cursor: progress; opacity: .75; }
         .tools kbd { font: 600 11px/1.5 var(--font-code); letter-spacing: .04em; border: 1px solid rgba(255, 255, 255, .55); border-radius: 4px; padding: 0 5px; }
         .tools :focus-visible { outline: 2px solid var(--tool); outline-offset: 2px; }
         .choice { display: inline-flex; align-items: center; gap: 6px; color: #5b6975; }
@@ -111,12 +118,17 @@
 <body>
 <div class="tools noprint">
     <button type="button" class="go" id="print-now" title="Alt+P" autofocus>@include('partials.app-icon', ['name' => 'print']) {{ __('print.print') }}</button>
+    <button type="button" class="btn" id="print-pdf" data-src="{{ asset('print-pdf.js') }}?v={{ filemtime(public_path('print-pdf.js')) }}"
+            data-size="{{ $pageSize }}" data-margin="{{ $narrow ? '8 8 11' : '11 12 13' }}" data-title="{{ $pageTitle }}" data-name="{{ $pdfName }}"
+            data-texts="{{ json_encode($pdfTexts) }}" title="{{ __('print.pdf_title') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg><span class="label">{{ __('print.pdf') }}</span></button>
     <a class="btn" id="print-close" href="{{ $back ?? route('home') }}" title="Échap">{{ __('print.close') }}</a>
     @yield('tools')
     <span class="grow"></span>
     @php($langs = collect(config('app.locales'))->map(fn ($l) => $l['short'])->all())
     @include('print._choice', ['label' => __('print.language'), 'param' => 'lang', 'current' => $locale, 'options' => $langs])
     @hasSection('tools-note')<p class="tools-note">@yield('tools-note')</p>@endif
+    <p class="tools-note" id="pdf-note" role="status" hidden></p>
 </div>
 <main class="sheet">
     @yield('content')
@@ -125,6 +137,21 @@
 (() => {
     const print = () => window.print();
     document.getElementById('print-now').addEventListener('click', print);
+    // "تنزيل PDF" : le script vient au premier clic (une page qu'on imprime seulement ne le charge jamais)
+    const pdf = document.getElementById('print-pdf');
+    pdf.addEventListener('click', () => {
+        if (window.printPdf) { window.printPdf.run(pdf); return; }
+        const script = document.createElement('script');
+        script.src = pdf.dataset.src;
+        script.onload = () => window.printPdf.run(pdf);
+        script.onerror = () => {
+            script.remove();
+            const note = document.getElementById('pdf-note');
+            note.textContent = JSON.parse(pdf.dataset.texts).failed;
+            note.hidden = false;
+        };
+        document.head.append(script);
+    });
     // une page ouverte dans un nouvel onglet se ferme ; sinon (la langue a change l'historique), retour a la page d'origine
     const close = () => { window.close(); setTimeout(() => { location.href = document.getElementById('print-close').href; }, 150); };
     document.getElementById('print-close').addEventListener('click', e => { e.preventDefault(); close(); });
@@ -139,5 +166,6 @@
     @endif
 })();
 </script>
+@stack('scripts')
 </body>
 </html>

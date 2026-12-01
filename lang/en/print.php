@@ -4,6 +4,10 @@
 return [
     'print' => 'Print',
     'close' => 'Close',
+    'pdf' => 'Download PDF',
+    'pdf_title' => 'Save the same sheet as a PDF file',
+    'pdf_busy' => 'Making the PDF… :page / :pages',
+    'pdf_failed' => 'The PDF could not be made here. Use “Print” and choose “Save as PDF”.',
     'language' => 'Language',
     'size' => 'Size',
     'prices' => 'Prices',

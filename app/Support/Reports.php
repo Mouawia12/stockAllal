@@ -99,8 +99,9 @@ final class Reports
         'branches' => ['amount', 'margin', 'p_amount', 'value', 'bons', 'items'],
         'dormant' => ['stock', 'idle', 'value', 'last_sale', 'last_purchase'],
         'reorder' => ['sold', 'stock', 'else_qty', 'alert', 'last_purchase', 'last_sale'],
-        // "منصوح بها" sur papier : ce qui manque et ou le prendre, rien d'autre (demande le 01/12/2026)
-        'recommended' => ['stock', 'else_qty'],
+        // "منصوح بها" sur papier = la commande envoyee a l'autre branche : l'article et la quantite a envoyer, rien
+        // d'autre (demande le 01/12/2026) ; la quantite se corrige sur la page d'impression (print/report)
+        'recommended' => ['order'],
         'stock' => ['stock', 'value', 'retail_value', 'buy', 'retail'],
         'receivable' => ['opening', 'billed', 'paid', 'balance', 'last'],
         'payable' => ['opening', 'billed', 'paid', 'balance', 'last'],
@@ -361,6 +362,7 @@ final class Reports
                 self::col('weeks', 'weeks'),
                 self::col('bons', 'int'),
                 self::col('monthly', 'qty'),
+                self::col('order', 'order', ['sm' => true]),
                 $stock,
                 self::seesElsewhere($report, $c) ? self::col('else_qty', 'elsewhere', ['label' => 'elsewhere', 'sm' => true]) : null,
                 self::col('last_sale', 'date'),
@@ -1099,6 +1101,12 @@ final class Reports
             return ['rows' => [], 'tiles' => []];
         }
         $rows = array_values(array_filter(self::elsewhere($c, $rows), fn (array $r) => $r['else'] !== []));
+        // la quantite a demander : ce qui s'en vend en 30 jours, arrondi au-dessus (au moins 1), jamais plus que ce que
+        // les autres branches en ont
+        foreach ($rows as &$r) {
+            $r['order'] = round(min((float) max(1, (int) ceil(round($r['monthly'], 2))), $r['else_qty']), 2);
+        }
+        unset($r);
 
         // le dernier achat, tous exercices (comme lastLine)
         $last = [];
