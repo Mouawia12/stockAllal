@@ -385,7 +385,7 @@ class ReportsTest extends TestCase
         $owner->branches()->attach($all);
         $this->assertStringContainsString(e(__('reports.cols.branch')), $this->actingAs($owner)->get('/dashboard/reports/recommended')->assertOk()->getContent());
         $html = $this->actingAs($owner)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="5"><span class="group-in"><bdi>Oran<\/bdi><\/span><\/th><\/tr>.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
+        $this->assertMatchesRegularExpression('/<tr class="group"><th colspan="6"><span class="group-in"><bdi>Oran<\/bdi><\/span><\/th><\/tr>.*DISJONCTEUR 16A.*ROULEMENT 6204/s', $html);
         $this->assertStringNotContainsString('>Succursale<', $html);
 
         // un compte qui ne voit le stock d'aucune autre branche : pas d'onglet, et la page dit pourquoi
@@ -450,6 +450,49 @@ class ReportsTest extends TestCase
         $html = $this->actingAs($karim)->get('/dashboard/reports/recommended?source='.$alger->id)->assertOk()->getContent();
         $this->assertStringContainsString('Blida</bdi>', $html);
         $this->assertStringNotContainsString('Alger', $html);
+    }
+
+    public function test_a_line_added_to_the_order_is_an_item_the_other_branch_has(): void
+    {
+        [, $oran] = $this->register('Oran');
+        [, $setif] = $this->register('Setif');
+        [, $blida] = $this->register('Blida');
+        [, $alger] = $this->register('Alger');
+        $this->stock($oran, 'DISJ16', 'DISJONCTEUR 16A', 7);
+        $this->stock($setif, 'DISJ16', 'DISJONCTEUR 16A', 5);
+        $this->stock($blida, 'DISJ16', 'DISJONCTEUR 16A', 3);
+        $this->stock($setif, 'DISJ20', 'DISJONCTEUR 20A', 0);
+        $this->stock($alger, 'ROUL6204', 'ROULEMENT 6204', 500);
+        // deux codes du meme article : un seul, sa quantite = les deux, sous le code le mieux stocke
+        $this->stock($setif, '820-Z', 'GAINE ICTA 20', 2);
+        $this->stock($blida, '820Z', 'GAINE ICTA 20', 40);
+        ProductGroup::merge(['820Z', '820-Z'], null);
+        BranchAccess::set($oran->id, 'stock', [$setif->id, $blida->id], [$oran->id, $setif->id, $blida->id, $alger->id]);
+        $karim = $this->boss($oran);
+        $items = fn (array $query) => $this->actingAs($karim)->getJson('/dashboard/reports/recommended/items?'.http_build_query($query))->assertOk()->json('items');
+
+        // les autres branches qu'il voit, sans la sienne (c'est elle qui commande) : chaque mot, dans n'importe quel ordre
+        $this->assertSame([['key' => 'DISJ16', 'code' => 'DISJ16', 'designation' => 'DISJONCTEUR 16A', 'stock' => 8]], $items(['q' => '16a disj', 'branch' => $oran->id]));
+        // en stock seulement ; jamais une branche qu'il ne voit pas
+        $this->assertSame([], $items(['q' => 'DISJ20', 'branch' => $oran->id]));
+        $this->assertSame([], $items(['q' => 'roulement', 'branch' => $oran->id]));
+        $this->assertSame([['key' => '820-Z', 'code' => '820Z', 'designation' => 'GAINE ICTA 20', 'stock' => 42]], $items(['q' => 'icta', 'branch' => $oran->id]));
+        // la branche qui fournit : seulement ce qu'elle a ; une branche qu'il ne voit pas est ignoree
+        $this->assertSame(3, $items(['q' => 'disj', 'branch' => $oran->id, 'source' => $blida->id])[0]['stock']);
+        $this->assertSame(8, $items(['q' => 'disj', 'branch' => $oran->id, 'source' => $alger->id])[0]['stock']);
+        $this->assertSame([], $items(['q' => '', 'branch' => $oran->id]));
+        $this->actingAs(User::factory()->inBranch($oran)->withPermissions([])->create())->getJson('/dashboard/reports/recommended/items?q=disj')->assertForbidden();
+
+        // la commande imprimee : sous chaque branche, de quoi ajouter une ligne ; chaque ligne se retire (rien de tout cela sur le papier)
+        $print = $this->actingAs($karim)->withCookie('print', json_encode(['lang' => 'fr']))->get('/dashboard/reports/recommended/print?source='.$blida->id)->assertOk()->getContent();
+        $this->assertStringContainsString('data-items="'.route('dashboard.reports.items').'" data-source="'.$blida->id.'"', $print);
+        $this->assertStringContainsString('<tr class="add noprint" data-branch="'.$oran->id.'"><td colspan="6">', $print);
+        $this->assertStringContainsString('Ajouter une ligne</button>', $print);
+        $this->assertStringContainsString('<th class="act noprint"></th>', $print);
+        $this->assertMatchesRegularExpression('/<template id="order-line"><tr class="extra"><td class="n soft"><\/td><td class="k">.*?<td class="pick"><bdi contenteditable="true" spellcheck="false" data-placeholder="Chercher un article : code ou désignation"><\/bdi><\/td>'
+            .'<td class="n carton">.*?data-suggested="1">1<\/b><\/td><td class="act noprint"><\/td><\/tr><\/template>/', $print);
+        // rien a commander encore : le message, et la place pour une premiere ligne
+        $this->assertStringContainsString('<p class="empty" id="order-empty" >', $print);
     }
 
     public function test_the_top_bar_has_one_dropdown_per_group_of_reports(): void

@@ -8,6 +8,7 @@ use App\Support\BranchScope;
 use App\Support\Highlight;
 use App\Support\PrintPeriod;
 use App\Support\Reports;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -74,6 +75,22 @@ class ReportController extends Controller
             'rows' => $page['rows']->take(self::PRINT_LIMIT)->values(),
             'letter' => $page['scope']->count() === 1 ? $page['scope']->first() : $page['scope']->firstWhere('is_main', true),
         ] + $page);
+    }
+
+    /**
+     * "منصوح بها" : les articles a ajouter a la main sur la commande imprimee (print/report). Ceux qu'a la branche qui
+     * fournit (?source=), sinon toutes les branches dont le compte voit le stock sauf celle qui commande (?branch=) ;
+     * une branche qu'il ne voit pas n'existe pas ici non plus.
+     */
+    public function items(Request $request): JsonResponse
+    {
+        $others = BranchScope::choices($request->user());
+        $source = $others->firstWhere('id', (int) $request->query('source'));
+        $ids = $source
+            ? [$source->id]
+            : $others->pluck('id')->reject(fn (int $id) => $id === (int) $request->query('branch'))->values()->all();
+
+        return response()->json(['items' => Reports::pick($ids, mb_substr((string) $request->query('q', ''), 0, 60))]);
     }
 
     /**

@@ -508,6 +508,74 @@ final class Reports
      *
      * @return array<string, string> code_key => le code sous lequel le groupe est compte
      */
+    /**
+     * "منصوح بها", une ligne ajoutee a la main sur la commande imprimee : les articles en stock dans $ids (la branche qui
+     * fournit, sinon les autres) dont chaque mot cherche est dans le code ou la designation. Des codes fusionnes sont un
+     * seul article (sa quantite = tout le groupe, sous le code le mieux stocke). Le code exact d'abord, puis ceux qui
+     * commencent par la recherche, puis le reste. Ni prix ni nom de branche : seulement ce qui s'ecrit sur la commande.
+     *
+     * @param  list<int>  $ids
+     * @return list<array{key: string, code: string, designation: ?string, stock: float}>
+     */
+    public static function pick(array $ids, string $q, int $limit = 8): array
+    {
+        $terms = array_slice(preg_split('/\s+/u', mb_strtoupper(trim($q)), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 5);
+        if ($ids === [] || $terms === []) {
+            return [];
+        }
+        // ESCAPE '!' : la meme syntaxe en MySQL et en SQLite
+        $escape = fn (string $v) => str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $v);
+        $query = DB::table('branch_stock')->whereIn('branch_id', $ids)->where('stock', '>', 0.005);
+        foreach ($terms as $term) {
+            $like = '%'.$escape($term).'%';
+            $query->where(fn ($w) => $w->whereRaw("code_key LIKE ? ESCAPE '!'", [$like])->orWhereRaw("UPPER(designation) LIKE ? ESCAPE '!'", [$like]));
+        }
+        $whole = implode(' ', $terms);
+        $found = $query->groupBy('code_key')
+            ->orderByRaw("CASE WHEN code_key = ? THEN 0 WHEN code_key LIKE ? ESCAPE '!' THEN 1 ELSE 2 END", [$whole, $escape($whole).'%'])
+            ->orderBy('code_key')->limit($limit * 4)->pluck('code_key');
+
+        $leaders = self::leaders();
+        // une cle de tableau faite de chiffres ("1640") devient un entier : toujours la relire en texte
+        $lead = fn (int|string $key): string => (string) ($leaders[(string) $key] ?? $key);
+        $keys = [];
+        foreach ($found as $key) {
+            $keys[$lead($key)] = true;
+            if (count($keys) === $limit) {
+                break;
+            }
+        }
+        $keys = array_map('strval', array_keys($keys));
+        $codes = $keys;
+        foreach ($leaders as $code => $leader) {
+            if (in_array((string) $leader, $keys, true)) {
+                $codes[] = (string) $code;
+            }
+        }
+
+        $items = [];
+        foreach (DB::table('branch_stock')->whereIn('branch_id', $ids)->whereIn('code_key', array_values(array_unique($codes)))->where('stock', '>', 0.005)
+            ->get(['code_key', 'code_raw', 'designation', 'stock']) as $s) {
+            $at = &$items[$lead($s->code_key)];
+            $at['stock'] = ($at['stock'] ?? 0.0) + (float) $s->stock;
+            if ((float) $s->stock > ($at['best'] ?? -INF)) {
+                $at['best'] = (float) $s->stock;
+                $at['code'] = trim((string) $s->code_raw);
+                $at['designation'] = trim((string) $s->designation) ?: null;
+            }
+            unset($at);
+        }
+
+        $out = [];
+        foreach ($keys as $key) {
+            if (isset($items[$key])) {
+                $out[] = ['key' => $key, 'code' => $items[$key]['code'], 'designation' => $items[$key]['designation'], 'stock' => round($items[$key]['stock'], 2)];
+            }
+        }
+
+        return $out;
+    }
+
     private static function leaders(): array
     {
         $leaders = [];

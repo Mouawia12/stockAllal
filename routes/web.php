@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function () {
         // "التقارير" : chaque liste du tableau de bord en entier (App\Support\Reports), triee, cherchee, imprimee, exportee
         Route::get('dashboard/reports/{report?}', [ReportController::class, 'show'])->name('dashboard.reports')
             ->whereIn('report', Reports::all())->middleware('throttle:search');
+        // la commande imprimee de "منصوح بها" : un article a y ajouter, cherche dans ce qu'a la branche qui fournit
+        Route::get('dashboard/reports/recommended/items', [ReportController::class, 'items'])->name('dashboard.reports.items')->middleware('throttle:search');
         Route::get('sales', [DocumentController::class, 'sales'])->name('sales.index')->middleware('throttle:search');
         Route::get('sales/{document}', [DocumentController::class, 'sale'])->name('sales.show')->whereNumber('document');
         Route::get('purchases', [DocumentController::class, 'purchases'])->name('purchases.index')->middleware('throttle:search');
