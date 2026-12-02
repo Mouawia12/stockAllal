@@ -6,6 +6,8 @@ return [
     'current' => 'Current year',
     'current_help' => 'what the agent reads in Gescomm now',
     'closed' => 'Closed years',
+    'years' => '{1} 1 closed year|[2,*] :count closed years',
+    'of_branch' => 'Closed years of :branch',
     'banner' => 'You are viewing the closed year “:name” of :branch (:from → :to). Every page shows it, as if you opened its file in Gescomm; “last 30 days” and the other periods count back from its last day.',
     'back' => 'Back to the current year',
     'pill' => 'Year :name',

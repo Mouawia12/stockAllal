@@ -254,4 +254,45 @@ class ExerciseSyncTest extends TestCase
         $this->actingAs($user)->get(route('sales.show', $old))->assertOk()->assertSee('700,00');
         $this->actingAs($user)->get('/sales?period=all')->assertOk()->assertDontSee('700,00');
     }
+
+    public function test_the_menu_lists_the_branches_each_with_its_closed_years_beside_it(): void
+    {
+        $parck = Branch::create(['name' => 'Stock Parck Alg', 'active' => true]);
+        $year = fn (Branch $b, string $name, string $from, string $to) => Exercise::create(['branch_id' => $b->id, 'current' => false, 'name' => $name,
+            'first_day' => $from, 'last_day' => $to])->id;
+        $a1 = $year($this->branch, '20261', '2025-10-09', '2026-01-25');
+        $a3 = $year($this->branch, '20263', '2026-02-07', '2026-06-22');
+        $year($this->branch, '20262', '2026-01-03', '2026-03-01');
+        $p2 = $year($parck, '20262', '2026-02-02', '2026-07-20');
+        $boss = User::factory()->admin()->create();
+        $menu = function (User $user): string {
+            $html = $this->actingAs($user)->get('/sales')->assertOk()->getContent();
+            $start = strpos($html, '<form class="drop-menu ex-menu"');
+
+            return substr($html, $start, strpos($html, '</form>', $start) - $start);
+        };
+
+        // l'annee en cours, puis une ligne par branche (par nom), chacune avec ses annees closes dans son panneau, la plus recente d'abord
+        $html = $menu($boss);
+        $this->assertSame(2, substr_count($html, '<div class="ex-branch">'));
+        $this->assertMatchesRegularExpression('/class="ex-name">Artisana<\/span>\s*<span class="ex-count">3<\/span>.*?<div class="ex-sub" role="group" aria-label="'
+            .preg_quote(e(__('exercises.of_branch', ['branch' => 'Artisana'])), '/').'">.*?value="'.$a3.'".*?value="\d+".*?value="'.$a1.'".*?<\/div>\s*<\/div>'
+            .'.*?class="ex-name">Stock Parck Alg<\/span>\s*<span class="ex-count">1<\/span>.*?value="'.$p2.'"/s', $html);
+        $this->assertStringContainsString('<span class="ex-span">07/02/2026 → 22/06/2026</span>', $html);
+        $this->assertStringContainsString(e(trans_choice('exercises.years', 3, ['count' => 3])), $html);
+
+        // une annee ouverte : sa branche se voit dans le menu, l'annee aussi
+        $this->actingAs($boss)->post(route('exercise'), ['exercise_id' => $p2]);
+        $html = $menu($boss);
+        $this->assertStringContainsString('<div class="ex-branch has-on">', $html);
+        $this->assertMatchesRegularExpression('/<button type="submit" name="exercise_id" value="'.$p2.'" class="ex-year on">/', $html);
+        $this->assertDoesNotMatchRegularExpression('/class="ex-now on"/', $html);
+
+        // une seule branche : ses annees directement, sans panneau
+        $user = User::factory()->inBranch($this->branch)->withPermissions(['sales.view'])->create();
+        $html = $menu($user);
+        $this->assertStringNotContainsString('ex-branch', $html);
+        $this->assertSame(3, substr_count($html, 'class="ex-year'));
+        $this->assertStringNotContainsString('value="'.$p2.'"', $html);
+    }
 }
