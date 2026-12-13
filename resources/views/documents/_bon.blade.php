@@ -8,7 +8,7 @@
     $D = __('documents');
     $fmt = fn ($n) => $n === null ? '—' : number_format($n, 2, ',', ' ');
     $partnerName = $partner?->name;
-    $phones = collect([$partner?->phone, $partner?->mobile])->filter()->join(' / ');
+    $phones = (string) App\Support\PhoneNumbers::line($partner?->phone, $partner?->mobile);
     $inModal ??= false;
 @endphp
 <div class="bon-head">
@@ -32,7 +32,7 @@
                 <dt>{{ $D['col_partner'][$kind] }}</dt>
                 <dd>@if ($partnerUrl)<a class="who" href="{{ $partnerUrl }}"><bdi>{{ $partnerName ?? $document->partner_code }}</bdi></a>@else<bdi>{{ $partnerName ?? $document->partner_code ?? '—' }}</bdi>@endif @if ($partnerName && $document->partner_code) <span class="muted small ltr">{{ $document->partner_code }}</span>@endif</dd>
             </div>
-            @if ($phones !== '')<div><dt>{{ $D['phone'] }}</dt><dd class="num">{{ $phones }}</dd></div>@endif
+            @if ($phones !== '')<div><dt>{{ $D['phone'] }}</dt><dd>{!! $phones !!}</dd></div>@endif
             @if ($partner?->wilaya)<div><dt>{{ $D['wilaya'] }}</dt><dd><bdi>{{ $partner->wilaya }}</bdi></dd></div>@endif
             @if ($document->served_by)<div><dt title="Servi par">{{ $D['col_served_by'] }}</dt><dd><bdi>{{ $document->served_by }}</bdi></dd></div>@endif
             @if ($document->payment)<div><dt title="Réglement">{{ $D['col_payment'] }}</dt><dd><bdi>{{ $document->payment }}</bdi></dd></div>@endif

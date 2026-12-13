@@ -18,7 +18,7 @@
     $back = route("{$route}.show", $document);
     $hasUnit = $lines->contains(fn ($l) => ! empty($l['unit']));
     $hasDiscount = $withPrices && $lines->contains(fn ($l) => ! empty($l['discount']));
-    $phones = collect([$partner?->phone, $partner?->mobile])->filter()->join(' / ');
+    $phones = (string) App\Support\PhoneNumbers::line($partner?->phone, $partner?->mobile);
     $legal = collect(['rc', 'nif', 'nis', 'ai'])->filter(fn ($f) => $partner?->{$f})->map(fn ($f) => $B[$f].' : '.$partner->{$f});
     $words = $withPrices && app()->getLocale() === 'fr' && $document->amount !== null ? App\Support\AmountInWords::french($document->amount) : null;
     $when = $document->date?->format('d/m/Y').($document->time ? ' — '.substr($document->time, 0, 5) : '');
@@ -68,7 +68,7 @@
         <p class="party-label">{{ $D['col_partner'][$kind] }}</p>
         <p class="party-name"><bdi>{{ $partner?->name ?? $document->partner_code ?? '—' }}</bdi> @if ($partner?->name && $document->partner_code)<span class="code soft ltr">{{ $document->partner_code }}</span>@endif</p>
         @if ($partner?->address || $partner?->wilaya)<p class="party-more"><bdi>{{ collect([$partner?->address, $partner?->wilaya])->filter()->join(' — ') }}</bdi></p>@endif
-        @if ($phones !== '')<p class="party-more num">{{ $phones }}</p>@endif
+        @if ($phones !== '')<p class="party-more">{!! $phones !!}</p>@endif
         @if ($partner?->activity)<p class="party-more">{{ $B['activity'] }} : <bdi>{{ $partner->activity }}</bdi></p>@endif
         @if ($legal->isNotEmpty())<p class="legal ltr">@foreach ($legal as $id)<span>{{ $id }}</span>@endforeach</p>@endif
     </div>

@@ -42,6 +42,8 @@
         a { color: inherit; text-decoration: none; }
         .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .ltr { direction: ltr; unicode-bidi: isolate; }
+        /* un numero de telephone dans une suite (PhoneNumbers::line) : jamais coupe en deux */
+        .tel-no { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }
         .code { font-family: var(--font-code); font-weight: 600; font-size: 1.1em; letter-spacing: .02em; }
         .soft { color: var(--soft); }
         .small { font-size: .86em; }

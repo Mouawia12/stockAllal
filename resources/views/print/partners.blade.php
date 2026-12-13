@@ -21,6 +21,14 @@
     @endif
 @endsection
 
+@push('head')
+<style>
+    /* les numeros d'un client : un par ligne (PhoneNumbers::line) */
+    .tel-stack .tel-item { display: block; }
+    .tel-stack .tel-sep { display: none; }
+</style>
+@endpush
+
 @section('content')
 @include('print._head', ['letter' => $letter, 'title' => $title, 'sub' => [
     $period,
@@ -39,10 +47,10 @@
         <thead>
         <tr>
             <th>{{ __('documents.col_code') }}</th>
-            <th style="width: 30%">{{ $P['col_name'][$kind] }}</th>
+            <th style="width: 27%">{{ $P['col_name'][$kind] }}</th>
             @if ($several)<th>{{ __('documents.col_branch') }}</th>@endif
-            <th>{{ $P['col_phone'] }}</th>
-            <th style="width: 24%">{{ $L['address'] }}</th>
+            <th style="width: 19%">{{ $P['col_phone'] }}</th>
+            <th style="width: 20%">{{ $L['address'] }}</th>
             <th class="n">{{ $P['col_bons'] }}</th>
             @if ($money)
                 <th class="n">{{ $P['col_amount'][$kind] }}</th>
@@ -57,7 +65,7 @@
                 <td style="white-space: nowrap"><span class="code ltr">{{ $r['code'] }}</span></td>
                 <td><bdi>{{ $r['name'] ?? $r['code'] }}</bdi>@if ($r['blocked']) <span class="tag">{{ $P['blocked'] }}</span>@endif</td>
                 @if ($several)<td>{{ $r['branch'] }}</td>@endif
-                <td style="white-space: nowrap"><span class="ltr">{{ $r['phone'] }}</span></td>
+                <td class="small tel-stack">{{ $r['phone'] }}</td>
                 <td class="small"><bdi>{{ $r['address'] }}</bdi></td>
                 <td class="n"><span class="num">{{ $r['bons'] ?: '' }}</span></td>
                 @if ($money)

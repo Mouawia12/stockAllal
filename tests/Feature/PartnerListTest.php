@@ -203,4 +203,36 @@ class PartnerListTest extends TestCase
             ->assertSee('<span class="wb-value">7 025,00</span>', false)->assertSee(__('partners.balance_side.supplier.pos'));
         $this->assertStringNotContainsString('7 025,00', $this->actingAs($seller)->get(route('suppliers.show', $fournil))->getContent());
     }
+
+    public function test_many_numbers_in_one_field_never_stretch_the_list(): void
+    {
+        [, $oran] = $this->register('Oran');
+        $make = fn (string $kind, string $code, string $name, ?string $phone, ?string $mobile = null) => Partner::forceCreate(['branch_id' => $oran->id, 'kind' => $kind,
+            'code' => $code, 'name' => $name, 'phone' => $phone, 'mobile' => $mobile, 'gescomm_key' => $code]);
+        $make('customer', 'C500', 'Ets Cinq Numeros', '033.85.12.34./0555 12 34 56/0661 22 33 44 / 021 45 67 89KAR/0770.112.233FOURNIL');
+        $make('customer', 'C501', 'Ets Un Numero', '0551 00 00 01');
+        $make('supplier', 'F500', 'Sarl Deux Champs', '026 41 22 33', '0662 00 00 02');
+        $user = User::factory()->inBranch($oran)->withPermissions(['sales.view', 'prices.sale'])->create();
+        $page = fn (string $url) => $this->actingAs($user)->get($url)->assertOk()->getContent();
+
+        // deux numeros dans la ligne, les autres derriere "+3", avec le texte de Gescomm
+        $html = $page('/customers?q=cinq');
+        $line = substr($html, strpos($html, '<div class="tels-top"'), strpos($html, '<details class="drop tels-more">') - strpos($html, '<div class="tels-top"'));
+        $this->assertSame(2, substr_count($line, 'class="tel"'));
+        $this->assertStringContainsString('<span class="num">+3</span>', $html);
+        $this->assertStringContainsString('<bdi>033.85.12.34./0555 12 34 56/0661 22 33 44 / 021 45 67 89KAR/0770.112.233FOURNIL</bdi>', $html);
+        $this->assertStringNotContainsString('tels-more">', $page('/customers?q=c501'));
+
+        // un numero tape colle se trouve meme ecrit avec des points, et passe devant
+        $html = $page('/customers?q=0770112233');
+        $this->assertSame(1, substr_count($html, 'class="who"'));
+        $this->assertLessThan(strpos($html, '033 85 12 34'), strpos($html, '<mark>0770 11 22 33</mark>'));
+
+        // fournisseurs : le telephone et le mobile ; la fiche : un numero par ligne
+        $html = $page('/suppliers?q=champs');
+        $this->assertStringContainsString('026 41 22 33', $html);
+        $this->assertStringContainsString('0662 00 00 02', $html);
+        $this->assertSame(5, substr_count($page(route('customers.show', $this->partner('C500'))), 'href="tel:'));
+        $this->assertStringContainsString('<span class="tel-item"><span class="tel-no">0770 11 22 33</span> <bdi>FOURNIL</bdi></span>', $page('/customers/print?q=cinq'));
+    }
 }

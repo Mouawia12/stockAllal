@@ -32,37 +32,38 @@
     </details>
 </div>
 
-<div class="card">
+<div class="card people-card">
     @if ($branches === 0)
         <p class="empty">{{ $selected ? __('documents.no_branch_selected', ['branch' => $selected->name]) : __('documents.no_branch') }}</p>
     @elseif ($rows->isEmpty())
         <p class="empty">{{ $q !== '' ? __('partners.none_search', ['q' => $q]) : $P['none'][$kind] }}</p>
     @else
-        <table class="people">
+        {{-- largeurs fixes (partners/index) : un nom ou des numeros trop longs se coupent dans leur case, jamais le tableau --}}
+        <table @class(['people', 'several' => $several])>
             <thead>
             <tr>
-                <th scope="col">{{ $P['col_name'][$kind] }}</th>
-                @if ($several)<th scope="col">{{ __('documents.col_branch') }}</th>@endif
-                <th scope="col" class="hide-sm">{{ $P['col_phone'] }}</th>
-                <th scope="col" class="hide-sm">{{ $P['col_wilaya'] }}</th>
-                <th scope="col" class="n">{{ $P['col_bons'] }}</th>
-                @if ($money)<th scope="col" class="n">{{ $P['col_amount'][$kind] }}</th>@endif
-                <th scope="col" class="n hide-sm">{{ $P['col_last'] }}</th>
+                <th scope="col" class="c-who">{{ $P['col_name'][$kind] }}</th>
+                @if ($several)<th scope="col" class="c-branch">{{ __('documents.col_branch') }}</th>@endif
+                <th scope="col" class="c-phone">{{ $P['col_phone'] }}</th>
+                <th scope="col" class="c-bons n">{{ $P['col_bons'] }}</th>
+                @if ($money)<th scope="col" class="c-amount n">{{ $P['col_amount'][$kind] }}</th>@endif
+                <th scope="col" class="c-last n">{{ $P['col_last'] }}</th>
             </tr>
             </thead>
             <tbody>
             @foreach ($rows as $r)
                 <tr @class(['bt' => $several]) @if ($several) style="--bh: {{ $r['hue'] }}" @endif>
-                    <td>
-                        <a class="who" href="{{ $r['url'] }}"><bdi>{{ Highlight::html($r['name'] ?? $r['code'], $terms) }}</bdi></a><span class="code ltr">{{ Highlight::html($r['code'], $terms) }}</span>
-                        @if ($r['blocked'])<span class="pill" title="{{ $P['blocked_help'] }}">{{ $P['blocked'] }}</span>@endif
+                    <td class="c-who">
+                        {{-- dir=auto : un nom latin se coupe a sa fin, meme dans la page en arabe --}}
+                        <a class="who" href="{{ $r['url'] }}" dir="auto" title="{{ $r['name'] ?? $r['code'] }}">{{ Highlight::html($r['name'] ?? $r['code'], $terms) }}</a>
+                        <span class="sub"><span class="code ltr">{{ Highlight::html($r['code'], $terms) }}</span>@if ($r['wilaya'])<bdi class="wilaya">{{ $r['wilaya'] }}</bdi>@endif
+                            @if ($r['blocked'])<span class="pill" title="{{ $P['blocked_help'] }}">{{ $P['blocked'] }}</span>@endif</span>
                     </td>
-                    @if ($several)<td>{{ $r['branch'] }}</td>@endif
-                    <td class="hide-sm num muted">{{ Highlight::html($r['phone'], $terms) }}</td>
-                    <td class="hide-sm muted"><bdi>{{ $r['wilaya'] }}</bdi></td>
-                    <td class="n"><span class="num">{{ $r['bons'] ?: '' }}</span></td>
-                    @if ($money)<td class="n"><span class="num">{{ $r['bons'] ? $fmt($r['amount']) : '' }}</span></td>@endif
-                    <td class="n hide-sm muted"><span class="num">{{ $r['last'] }}</span></td>
+                    @if ($several)<td class="c-branch"><span class="cut" title="{{ $r['branch'] }}">{{ $r['branch'] }}</span></td>@endif
+                    <td class="c-phone">@include('partners._phones', ['numbers' => $r['phones'], 'raw' => $r['phone_raw'], 'terms' => $terms])</td>
+                    <td class="c-bons n" data-label="{{ $P['col_bons'] }}">@if ($r['bons'])<span class="num">{{ $r['bons'] }}</span>@endif</td>
+                    @if ($money)<td class="c-amount n">@if ($r['bons'])<span class="num">{{ $fmt($r['amount']) }}</span>@endif</td>@endif
+                    <td class="c-last n"><span class="num">{{ $r['last'] }}</span></td>
                 </tr>
             @endforeach
             </tbody>

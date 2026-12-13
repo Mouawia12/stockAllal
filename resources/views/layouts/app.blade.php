@@ -71,6 +71,8 @@
         button.danger { color: var(--bad); }
         button.link { border: 0; background: none; color: var(--muted); padding: 4px; }
         .ltr { direction: ltr; unicode-bidi: isolate; }
+        /* un numero de telephone dans une suite (PhoneNumbers::line) : jamais coupe en deux */
+        .tel-no { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         /* codes d'articles : condense, comme les panneaux d'un depot (partials/fonts) */
         .code { font-family: var(--font-code); font-weight: 600; font-size: 1.1em; letter-spacing: .02em; line-height: 1.2; }

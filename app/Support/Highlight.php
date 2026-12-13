@@ -24,6 +24,24 @@ class Highlight
         return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtoupper($term));
     }
 
+    /**
+     * Un numero ecrit "0661 22 33 44" : les chiffres cherches s'y voient meme colles ("066122") ou a cheval sur deux groupes.
+     *
+     * @param  list<string>  $terms
+     */
+    public static function phone(string $number, array $terms): HtmlString
+    {
+        $digits = array_values(array_filter($terms, fn (string $term) => ctype_digit($term)));
+        if ($digits === []) {
+            return new HtmlString(e($number));
+        }
+        usort($digits, fn (string $a, string $b) => strlen($b) <=> strlen($a));
+        $pattern = '/('.implode('|', array_map(fn (string $d) => implode(' ?', str_split($d)), $digits)).')/';
+
+        // que des chiffres, des espaces et un + : rien a echapper, mais on echappe quand meme
+        return new HtmlString(preg_replace($pattern, '<mark>$1</mark>', e($number)));
+    }
+
     /** @param  list<string>  $terms */
     public static function html(?string $text, array $terms): HtmlString
     {

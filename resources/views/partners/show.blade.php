@@ -34,6 +34,7 @@
     // le sens du solde : un client doit (positif) ou a paye d'avance ; on doit a un fournisseur (positif) ou il nous doit
     $balanceSide = $balance === null ? null : ($balance['value'] > 0.005 ? 'pos' : ($balance['value'] < -0.005 ? 'neg' : 'zero'));
 @endphp
+@include('partners._phones-style')
 @section('title', ($partner->name ?? $partner->code).' — '.__('common.app_name'))
 
 @push('head')
@@ -57,6 +58,8 @@
     .facts div:last-child { border-bottom: 0; padding-bottom: 0; }
     .facts dt { color: var(--muted); }
     .facts dd { margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+    .facts .tel-list { display: grid; gap: 2px; justify-items: end; min-width: 0; }
+    .facts .tel-list .tel-label { font-weight: 400; white-space: normal; }
 
     .act-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
     .act-head h2 { font-size: 16px; margin: 0; }
@@ -144,7 +147,12 @@
         @else
             <dl class="facts">
                 @foreach ($facts as $key => $value)
-                    <div><dt>{{ $P['facts'][$key] }}</dt><dd @class(['num' => in_array($key, ['phone', 'mobile', 'credit_limit', 'opening_balance'], true)])><bdi>{{ $value }}</bdi></dd></div>
+                    @if (in_array($key, ['phone', 'mobile'], true))
+                        {{-- un numero par ligne, avec ce qui est ecrit a cote (App\Support\PhoneNumbers) ; l'infobulle : le texte de Gescomm --}}
+                        <div><dt>{{ $P['facts'][$key] }}</dt><dd class="tel-list" title="{{ $value }}">@foreach (App\Support\PhoneNumbers::parse($value) as $n)<span class="tel-line">@if ($n['label'] !== null)<bdi class="tel-label">{{ $n['label'] }}</bdi>@endif @if ($n['number'] !== null)<a class="tel" href="tel:{{ $n['tel'] }}" draggable="false">{{ $n['number'] }}</a>@endif</span>@endforeach</dd></div>
+                    @else
+                        <div><dt>{{ $P['facts'][$key] }}</dt><dd @class(['num' => in_array($key, ['credit_limit', 'opening_balance'], true)])><bdi>{{ $value }}</bdi></dd></div>
+                    @endif
                 @endforeach
             </dl>
         @endif

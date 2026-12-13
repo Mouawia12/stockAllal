@@ -20,7 +20,7 @@
     $period = App\Support\PrintPeriod::label($window);
     $pageTitle = $title.' — '.($partner->name ?? $partner->code);
     $back = route("{$route}.show", $partner);
-    $phones = collect([$partner->phone, $partner->mobile])->filter()->join(' / ');
+    $phones = (string) App\Support\PhoneNumbers::line($partner->phone, $partner->mobile);
     $legal = collect(['rc', 'nif', 'nis', 'ai'])->filter(fn ($f) => $partner->{$f})->map(fn ($f) => $Pr['bon'][$f].' : '.$partner->{$f});
     $withBons = in_array($show, ['all', 'bons'], true);
     $withPaid = in_array($show, ['all', 'payments'], true);
@@ -49,7 +49,7 @@
 <section class="party">
     <p class="party-name"><bdi>{{ $partner->name ?? $partner->code }}</bdi> <span class="code soft ltr">{{ $partner->code }}</span>@if ($partner->blocked) <span class="tag">{{ $P['blocked'] }}</span>@endif</p>
     @if ($partner->address || $partner->wilaya)<p><bdi>{{ collect([$partner->address, $partner->wilaya])->filter()->join(' — ') }}</bdi></p>@endif
-    @if ($phones !== '')<p class="num">{{ $phones }}</p>@endif
+    @if ($phones !== '')<p>{!! $phones !!}</p>@endif
     @if ($legal->isNotEmpty())<p class="legal ltr">@foreach ($legal as $id)<span>{{ $id }}</span>@endforeach</p>@endif
 </section>
 

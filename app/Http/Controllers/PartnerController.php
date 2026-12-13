@@ -14,6 +14,7 @@ use App\Models\Scopes\ExerciseScope;
 use App\Support\BranchScope;
 use App\Support\Highlight;
 use App\Support\PartnerInsights;
+use App\Support\PhoneNumbers;
 use App\Support\PrintPeriod;
 use App\Support\ProductActivity;
 use App\Support\StockState;
@@ -177,7 +178,9 @@ class PartnerController extends Controller
                 'code' => $p->code,
                 'branch' => $names[$p->branch_id] ?? null,
                 'hue' => Branch::hueFor($p->branch_id),
-                'phone' => $p->phone ?? $p->mobile,
+                // le champ libre de Gescomm, numero par numero ; celui qu'on cherche d'abord
+                'phones' => PhoneNumbers::matchingFirst(PhoneNumbers::parse($p->phone, $p->mobile), Highlight::terms($q)),
+                'phone_raw' => collect([$p->phone, $p->mobile])->map(fn ($v) => trim((string) $v))->filter()->join(' / '),
                 'wilaya' => $p->wilaya,
                 'blocked' => (bool) $p->blocked,
                 'bons' => (int) $p->bons,
@@ -238,7 +241,7 @@ class PartnerController extends Controller
                 'name' => $p->name,
                 'code' => $p->code,
                 'branch' => $names[$p->branch_id] ?? null,
-                'phone' => collect([$p->phone, $p->mobile])->filter()->join(' / '),
+                'phone' => PhoneNumbers::line($p->phone, $p->mobile),
                 'address' => collect([$p->address, $p->wilaya])->filter()->join(' — '),
                 'blocked' => (bool) $p->blocked,
                 'bons' => (int) $p->bons,
@@ -803,7 +806,11 @@ class PartnerController extends Controller
                     $b->where(fn (Builder $w) => $w->whereRaw("UPPER(partners.code) LIKE ? ESCAPE '!'", [$like.'%'])
                         ->orWhereRaw("UPPER(partners.name) LIKE ? ESCAPE '!'", ['%'.$like.'%'])
                         ->orWhereRaw("partners.phone LIKE ? ESCAPE '!'", ['%'.$like.'%'])
-                        ->orWhereRaw("partners.mobile LIKE ? ESCAPE '!'", ['%'.$like.'%']));
+                        ->orWhereRaw("partners.mobile LIKE ? ESCAPE '!'", ['%'.$like.'%'])
+                        // "0661223344" trouve aussi "0661.22.33.44" : la page montre tous les numeros ecrits pareil
+                        ->when(ctype_digit($word) && strlen($word) >= 5, fn (Builder $n) => $n
+                            ->orWhereRaw("REPLACE(REPLACE(REPLACE(partners.phone, ' ', ''), '.', ''), '-', '') LIKE ?", ['%'.$word.'%'])
+                            ->orWhereRaw("REPLACE(REPLACE(REPLACE(partners.mobile, ' ', ''), '.', ''), '-', '') LIKE ?", ['%'.$word.'%'])));
                 }
             })
             ->when($filter === 'active', fn (Builder $b) => $b->whereNotNull('s.bons'))
