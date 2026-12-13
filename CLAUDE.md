@@ -67,6 +67,10 @@ For an already deployed server, use the "التحديثات لاحقاً" sectio
 - **Stock colours mean what they mean in Gescomm** (the users know them): red = 0, yellow = negative, green = at or below
   the alert level, orange = above the max (`StockState`, `.qty.zero` ...). Never reuse yellow or red for something else in
   stock views: the search highlight is teal on purpose.
+- **A total over several branches is the real quantity** (asked on 2026-12-13): `StockState::total()` adds only the branches that
+  have stock, so 10 here and -3 there is 10, not 7 (each branch's merged codes are added up first). When none has any, the plain sum,
+  so a negative still shows; one branch alone is its own stock, like Gescomm. Never `sum('stock')` across branches: search and its
+  filters, item page, Ctrl+K, prints, dashboard and reports all use it, and `StockState::leftOut()` says what was left out.
 - **Grouping key:** `code_key = UPPER(TRIM(code))`, nothing more. `820-AC` and `820AC` are different products on purpose,
   until an admin merges them on "دمج الأصناف". Never merge codes automatically; search, modal and refresh go through `ProductGroup`.
 - **API contract:** `agent/README.md` and `AgentController` must stay in sync. The server only ever sends the agent a product code, never SQL.

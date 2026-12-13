@@ -80,6 +80,7 @@
     </tr>
     </tbody>
 </table>
+@if ($left_out < 0)<p class="note small soft">{{ __('stock.left_out', ['qty' => "\u{2066}".$qty($left_out)."\u{2069}"]) }}</p>@endif
 
 @if ($activity && $activity['ready'] > 0)
     <h2 class="sec">{{ $I['activity'] }}</h2>

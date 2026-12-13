@@ -495,6 +495,22 @@ class ReportsTest extends TestCase
         $this->assertStringContainsString('<p class="empty" id="order-empty" >', $print);
     }
 
+    public function test_the_stock_of_an_item_leaves_out_a_branch_in_negative(): void
+    {
+        $this->oran();
+        [$setifToken, $setif] = $this->register('Setif');
+        // le tube : 5 a Oran, -2 a Setif qui le vend aussi ; il en reste 5 (pas 3), comme dans la recherche du stock
+        $this->stock($setif, 'BTH', 'TUBE CUIVRE 14', -2);
+        $this->send($setifToken, 'sales', ['2026-11-02' => [$this->bon(900, '11:00:00', 'C001', [['code' => 'BTH', 'qty' => 6, 'price' => 300, 'total' => 1800, 'position' => 1]])]]);
+        Cache::flush();
+        $owner = User::factory()->admin()->create();
+
+        $rows = collect($this->actingAs($owner)->get('/dashboard/reports/products')->assertOk()->viewData('rows'));
+        $this->assertEquals(5, $rows->firstWhere('key', 'BTH')['stock']);
+        $products = collect($this->actingAs($owner)->get('/dashboard')->assertOk()->viewData('products'));
+        $this->assertEquals(5, $products->firstWhere('code', 'BTH')['stock']);
+    }
+
     public function test_the_top_bar_has_one_dropdown_per_group_of_reports(): void
     {
         [, $oran] = $this->oran();

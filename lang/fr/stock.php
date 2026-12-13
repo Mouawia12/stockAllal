@@ -70,6 +70,9 @@ return [
         'removed' => '« :code » retiré de la fusion',
     ],
 
+    // StockState::total : une branche en negatif n'enleve rien aux autres
+    'left_out' => 'Le total ne compte pas les succursales en stock négatif (:qty)',
+    'left_out_note' => 'Le total ne compte pas les succursales en stock négatif : elles n\'enlèvent rien à ce que les autres ont réellement.',
     'state' => [
         'zero' => 'Épuisé',
         'negative' => 'Stock négatif',

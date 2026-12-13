@@ -73,7 +73,9 @@
                 </td>
                 <td><bdi>{{ Highlight::html($r->designation, $terms) }}</bdi></td>
                 @php($state = App\Support\StockState::of($r->total))
-                <td><span class="qty total {{ $state }}" @if ($state) title="{{ __("stock.state.{$state}") }}" @endif>{{ number_format($r->total, 2, ',', ' ') }}</span></td>
+                {{-- une branche en negatif n'enleve rien au total (StockState::total) : l'infobulle dit combien --}}
+                @php($tip = $state ? __("stock.state.{$state}") : ($r->left_out < 0 ? __('stock.left_out', ['qty' => "\u{2066}".number_format($r->left_out, 2, ',', ' ')."\u{2069}"]) : null))
+                <td><span class="qty total {{ $state }}" @if ($tip) title="{{ $tip }}" @endif>{{ number_format($r->total, 2, ',', ' ') }}</span></td>
                 @if ($mainBranch)
                     @if ($showSale)
                         <td>

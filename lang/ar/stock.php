@@ -72,6 +72,9 @@ return [
         'removed' => 'أُخرج «:code» من الدمج',
     ],
 
+    // StockState::total : une branche en negatif n'enleve rien aux autres
+    'left_out' => 'المجموع لا يحسب الفروع ذات المخزون السالب (:qty)',
+    'left_out_note' => 'المجموع لا يحسب الفروع ذات المخزون السالب: كميتها لا تُنقص ما هو موجود فعلاً في الفروع الأخرى.',
     'state' => [
         'zero' => 'نفد',
         'negative' => 'مخزون سالب',

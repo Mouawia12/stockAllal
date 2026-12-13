@@ -28,8 +28,9 @@
     .tag-merged { margin: 6px 0 0; font: 600 18px/1.2 var(--font-code); opacity: .72; }
     .tag-desig { margin: 10px 0 0; font-size: 16px; font-weight: 600; line-height: 1.45; }
     .tag-foot { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-end; margin-top: 22px; padding-top: 14px; border-top: 2px dashed rgba(0, 0, 0, .25); }
-    .tag-num { display: block; font: 700 38px/1 var(--font-code); direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+    .tag-num { width: fit-content; display: block; font: 700 38px/1 var(--font-code); direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
     .tag-unit { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; opacity: .78; }
+    .tag-out { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 500; max-width: 34ch; }
     .tag-flag { display: inline-block; margin-inline-start: 8px; padding: 1px 9px; border-radius: 99px; background: var(--tag-ink); color: var(--tag); font-size: 12px; font-weight: 600; vertical-align: middle; }
 
     .facts { display: flex; flex-direction: column; gap: 14px; }
@@ -144,6 +145,8 @@
                     <span class="tag-unit">
                         {{ $scope ? __('stock.item.in_stock_at', ['name' => $scope->name]) : __('stock.item.in_stock') }}
                         @if ($total_state)<span class="tag-flag">{{ __("stock.state.{$total_state}") }}</span>@endif
+                        {{-- le total n'est pas la somme des lignes du rayon : on le dit --}}
+                        @if ($left_out < 0)<span class="tag-out">{{ __('stock.left_out', ['qty' => "\u{2066}".$fmt($left_out)."\u{2069}"]) }}</span>@endif
                     </span>
                 </div>
                 @if ($retail !== null)

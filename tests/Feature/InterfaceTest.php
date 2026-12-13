@@ -146,12 +146,48 @@ class InterfaceTest extends TestCase
         $this->assertCount(3, $codes('/stock?q=boullon&f=nimporte'), 'unknown filter = all');
         $this->assertSame([], $codes('/stock?f=nimporte'), 'all without a word = no list');
 
-        // codes fusionnes : le filtre porte sur le total du groupe (120 + 30 - 150 = 0 : epuise)
+        // codes fusionnes : le filtre porte sur le total du groupe, branche par branche (Setif 30 - 150 = -120 ne compte
+        // pas : il reste les 120 d'Oran)
         $this->stock($this->setif, '820-AC', 'BOULLON ACIER 8*20', -150);
         $group = ProductGroup::create();
         $group->codes()->createMany([['code_key' => '820AC'], ['code_key' => '820-AC']]);
-        $this->assertContains('820-AC', $codes('/stock?f=zero'));
-        $this->assertSame(['all' => 3, 'available' => 0, 'zero' => 2, 'negative' => 1], $counts('/stock'));
+        $this->assertContains('820-AC', $codes('/stock?f=available'));
+        $this->assertSame(['all' => 3, 'available' => 1, 'zero' => 1, 'negative' => 1], $counts('/stock'));
+        // Oran tombe a 0 aussi : plus personne n'en a, le negatif de Setif se voit
+        $this->stock($this->oran, '820-AC', 'BOULLON ACIER 8*20', -120);
+        $this->assertContains('820-AC', $codes('/stock?f=negative'));
+        $this->assertSame(['all' => 3, 'available' => 0, 'zero' => 1, 'negative' => 2], $counts('/stock'));
+    }
+
+    public function test_a_branch_in_negative_takes_nothing_from_what_the_others_have(): void
+    {
+        $this->stock($this->oran, 'VIS10', 'VIS 10', 10);
+        $this->stock($this->setif, 'VIS10', 'VIS 10', -3);
+        $this->stock($this->oran, 'VIS11', 'VIS 11', -2);
+        $this->stock($this->setif, 'VIS11', 'VIS 11', 0);
+        $admin = User::factory()->admin()->create();
+        $row = fn (string $code) => collect($this->actingAs($admin)->get('/stock?q='.$code)->assertOk()->viewData('results'))->firstWhere('code', $code);
+
+        // demande le 13/12/2026 : 10 a Oran et -3 a Setif font 10 en stock, pas 7 ; partout le meme chiffre
+        $this->assertSame(10.0, $row('VIS10')->total);
+        $this->assertSame(-3.0, $row('VIS10')->left_out);
+        $this->actingAs($admin)->get('/stock?q=VIS10')->assertSee(__('stock.left_out', ['qty' => "\u{2066}-3,00\u{2069}"]));
+        $this->assertEquals(10, $this->actingAs($admin)->getJson('/palette?q=vis10')->json('products.0.total'));
+        $this->actingAs($admin)->get(route('stock.item', ['code' => 'VIS10']))->assertOk()
+            ->assertSee('<span class="tag-num">10,00</span>', false)->assertSee(__('stock.left_out', ['qty' => "\u{2066}-3,00\u{2069}"]))
+            // la branche en negatif se voit toujours, a sa ligne
+            ->assertSee('-3,00</span>', false);
+        $fr = fn (string $url) => $this->actingAs($admin)->withCookie('print', json_encode(['lang' => 'fr']))->get($url)->assertOk();
+        $fr('/stock/print?q=VIS10')->assertSee('<b class="num">10</b>', false)->assertSee(e(__('stock.left_out_note', [], 'fr')), false);
+
+        // personne n'en a : la somme telle quelle, le negatif se voit (jaune) et rien n'est laisse de cote
+        $this->assertSame(-2.0, $row('VIS11')->total);
+        $this->assertSame(0.0, $row('VIS11')->left_out + 0.0);
+        $fr('/stock/print?q=VIS11')->assertDontSee(e(__('stock.left_out_note', [], 'fr')), false);
+
+        // une seule branche : son stock, comme Gescomm
+        $this->actingAs($admin)->post('/branch-scope', ['branch_id' => $this->setif->id]);
+        $this->assertSame(-3.0, $row('VIS10')->total);
     }
 
     public function test_each_screen_lists_its_keys_in_the_bar_and_on_its_elements(): void
@@ -192,6 +228,10 @@ class InterfaceTest extends TestCase
     {
         $this->assertSame('zero', StockState::of(0.0));
         $this->assertSame('negative', StockState::of(-132.56));
+        $this->assertSame(10.0, StockState::total([1 => 10, 2 => -3]));
+        $this->assertSame(-3.0, StockState::leftOut([1 => 10, 2 => -3]));
+        $this->assertSame(-5.0, StockState::total([1 => -2, 2 => -3]), 'nobody has any: the negative still shows');
+        $this->assertSame(0.0, StockState::total([]));
         $this->assertNull(StockState::of(5.0));
         $this->assertSame('low', StockState::of(5.0, 10.0));
         $this->assertSame('over', StockState::of(500.0, 10.0, 200.0));

@@ -70,6 +70,9 @@ return [
         'removed' => '“:code” taken out of the merge',
     ],
 
+    // StockState::total : une branche en negatif n'enleve rien aux autres
+    'left_out' => 'The total leaves out branches with negative stock (:qty)',
+    'left_out_note' => 'The total leaves out branches with negative stock: they take nothing away from what the others really have.',
     'state' => [
         'zero' => 'Out of stock',
         'negative' => 'Negative stock',

@@ -29,7 +29,7 @@ class StockController extends Controller
     /** Au-dela, l'etat du stock imprime ne montre que le total : les colonnes ne tiendraient plus sur la feuille. */
     private const PRINT_BRANCH_COLUMNS = 8;
 
-    /** Filtres de la recherche (?f=), sur le total de l'article dans les branches affichees ; couleurs : App\Support\StockState. */
+    /** Filtres de la recherche (?f=), sur le total de l'article dans les branches affichees (StockState::total : sans celles en negatif) ; couleurs : App\Support\StockState. */
     public const FILTERS = ['all', 'available', 'zero', 'negative'];
 
     /** Recherche : une ligne par code_key (ou par groupe de codes fusionnes), toutes les branches confondues. */
@@ -212,7 +212,8 @@ class StockController extends Controller
         })->sortByDesc(fn (array $b) => $b['rows']->isEmpty() ? -INF : $b['rows']->max('stock'))->values();
 
         $all = $rows->flatten(1);
-        $total = round($all->sum('stock'), 2);
+        $perBranch = $rows->map(fn (Collection $list) => (float) $list->sum('stock'));
+        $total = StockState::total($perBranch);
         $done = $jobs->isNotEmpty()
             && $jobs->every(fn (RefreshJob $job) => ! in_array($job->displayStatus(), ['pending', 'taken'], true));
 
@@ -222,6 +223,7 @@ class StockController extends Controller
             // la designation de la branche qui a le plus de stock, comme dans la recherche
             'designation' => $all->sortByDesc('stock')->first()?->designation,
             'total' => $total,
+            'left_out' => StockState::leftOut($perBranch),
             'total_state' => $all->isEmpty() ? null : StockState::of($total),
             'branches_with_stock' => $list->filter(fn (array $b) => $b['rows']->sum('stock') > 0)->count(),
             'branches_count' => $branches->count(),
@@ -428,7 +430,17 @@ class StockController extends Controller
                 }
             }
 
-            return $query->groupBy('branch_stock.code_key')->selectRaw('branch_stock.code_key as k, SUM(branch_stock.stock) as total');
+            return $query->groupBy('branch_stock.code_key', 'branch_stock.branch_id')
+                ->selectRaw('branch_stock.code_key as k, branch_stock.branch_id as b, SUM(branch_stock.stock) as total');
+        };
+        // [code => [branche => stock]], dans l'ordre de la requete : le total se fait par branche (StockState::total)
+        $read = function ($query): Collection {
+            $stock = [];
+            foreach ($query->toBase()->get() as $r) {
+                $stock[$r->k][(int) $r->b] = (float) $r->total;
+            }
+
+            return collect($stock);
         };
 
         $matched = $totalsOf(null);
@@ -438,18 +450,33 @@ class StockController extends Controller
             $matched->orderByRaw("CASE WHEN branch_stock.code_key = ? THEN 0 WHEN branch_stock.code_key LIKE ? ESCAPE '!' THEN 1 WHEN branch_stock.code_key LIKE ? ESCAPE '!' THEN 2 ELSE 3 END",
                 [$upper, $this->escapeLike($upper).'%', '%'.$this->escapeLike($terms[0]).'%']);
         }
-        $totals = $matched->orderBy('branch_stock.code_key')->pluck('total', 'k')->map(fn ($t) => (float) $t);
+        $totals = $read($matched->orderBy('branch_stock.code_key'));
 
         // codes fusionnes : un article par groupe, affiche sous le premier de ses codes trouve ; son total = tout le groupe
         $expanded = ProductGroup::expand($totals->keys());
         $missing = collect($expanded)->flatten()->unique()->diff($totals->keys())->values();
         if ($missing->isNotEmpty()) {
-            $totals = $totals->union($totalsOf($missing->all())->pluck('total', 'k')->map(fn ($t) => (float) $t));
+            $totals = $totals->union($read($totalsOf($missing->all())));
         }
+        // les codes fusionnes d'une meme branche s'additionnent d'abord : c'est la branche qui est en negatif, pas un code
+        $perBranch = function (array $codes) use ($totals): array {
+            $sum = [];
+            foreach ($codes as $code) {
+                foreach ($totals[$code] ?? [] as $branch => $qty) {
+                    $sum[$branch] = ($sum[$branch] ?? 0.0) + $qty;
+                }
+            }
+
+            return $sum;
+        };
         $units = $totals->keys()->filter(fn ($key) => isset($expanded[$key]))
             ->map(fn ($key) => ['code' => (string) $key, 'codes' => $expanded[$key]])
             ->unique(fn (array $unit) => $unit['codes'][0])
-            ->map(fn (array $unit) => $unit + ['total' => round(collect($unit['codes'])->sum(fn ($c) => $totals[$c] ?? 0), 2)])
+            ->map(function (array $unit) use ($perBranch) {
+                $stock = $perBranch($unit['codes']);
+
+                return $unit + ['total' => StockState::total($stock), 'left_out' => StockState::leftOut($stock)];
+            })
             ->values();
 
         $state = fn (array $unit) => StockState::of($unit['total']);
@@ -487,6 +514,8 @@ class StockController extends Controller
                 // la designation de la branche qui a le plus de stock
                 'designation' => $group->sortByDesc('stock')->first()?->designation,
                 'total' => $unit['total'],
+                // les branches en negatif que le total ne compte pas (0 = aucune)
+                'left_out' => $unit['left_out'],
                 'branches' => $group->pluck('branch_id')->unique()->count(),
                 // le stock de chaque branche et l'unite : pour l'impression (la page et la barre Ctrl+K ne les montrent pas)
                 'by_branch' => $group->groupBy('branch_id')->map(fn (Collection $list) => round((float) $list->sum('stock'), 2))->all(),

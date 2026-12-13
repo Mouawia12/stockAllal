@@ -628,6 +628,7 @@ final class Reports
 
         // designation et stock de maintenant : les fiches de ces branches (le stock, seulement de celles que le compte voit)
         $sees = array_flip($c['stock_ids']);
+        $shelf = [];
         foreach (DB::table('branch_stock')->whereIn('branch_id', $c['ids'])->get(['branch_id', 'code_key', 'code_raw', 'designation', 'stock']) as $s) {
             $key = $leaders[(string) $s->code_key] ?? (string) $s->code_key;
             if (! isset($items[$key])) {
@@ -638,8 +639,12 @@ final class Reports
                 $items[$key]['designation'] = trim((string) $s->designation) ?: $items[$key]['designation'];
             }
             if (isset($sees[$s->branch_id])) {
-                $items[$key]['stock'] = round(($items[$key]['stock'] ?? 0) + (float) $s->stock, 2);
+                $shelf[$key][$s->branch_id] = ($shelf[$key][$s->branch_id] ?? 0.0) + (float) $s->stock;
             }
+        }
+        // comme la recherche du stock : une branche en negatif n'enleve rien a ce qu'ont les autres
+        foreach ($shelf as $key => $branches) {
+            $items[$key]['stock'] = StockState::total($branches);
         }
 
         // la part de chacun et sa classe : par montant, ou par quantite nette sans les montants

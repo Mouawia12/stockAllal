@@ -92,7 +92,7 @@ class DashboardController extends Controller
         $productMax = max(0.01, (float) $products->max($rank === 'amount' ? 'amount' : 'net'));
         $products = $products->map(function (array $p) use ($sale, $buy, $sees, $rank, $productMax) {
             $seen = collect($p['stock'])->filter(fn ($qty, $id) => $sees((int) $id));
-            $stock = $seen->isEmpty() ? null : round((float) $seen->sum(), 2);
+            $stock = $seen->isEmpty() ? null : StockState::total($seen);
 
             return [
                 'url' => route('stock.item', ['code' => $p['key']]),

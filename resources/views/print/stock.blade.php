@@ -74,6 +74,7 @@
         @endforeach
         </tbody>
     </table>
+    @if ($results->contains(fn (object $r) => $r->left_out < 0))<p class="note small soft">{{ __('stock.left_out_note') }}</p>@endif
 @endif
 
 @include('print._foot', ['letter' => $letter, 'by' => true])
