@@ -69,7 +69,8 @@
                 <p class="muted fc-none">{{ $activity['who'] === '' ? $A["none_{$tab}"] : __('stock.card.none', ['who' => $activity['who']]) }}</p>
             @else
                 <div class="fc-scroll">
-                    <table class="fc-lines">
+                    {{-- telephone : le bon et le client, la quantite ; dessous le jour, l'heure, le prix (table.m-list, layouts/app) --}}
+                    <table class="fc-lines m-list">
                         <thead>
                         <tr>
                             <th scope="col">{{ $A['col_date'] }}</th>
@@ -88,17 +89,17 @@
                         <tbody>
                         @foreach ($lines as $l)
                             <tr @class(['bt', 'back' => $l['back']]) style="--bh: {{ $l['hue'] }}">
-                                <td class="num">{{ $l['date'] }}</td>
-                                <td class="num muted">{{ $l['clock'] }}</td>
-                                <td class="n">@if ($l['back'])<span class="pill">{{ $A['return'] }}</span> @endif<b class="num">{{ $qty($l['qty']) }}</b></td>
+                                <td class="num m-m">{{ $l['date'] }}</td>
+                                <td class="num muted m-m">{{ $l['clock'] }}</td>
+                                <td class="n m-v">@if ($l['back'])<span class="pill">{{ $A['return'] }}</span> @endif<b class="num">{{ $qty($l['qty']) }}</b></td>
                                 @if ($money[$tab])
-                                    <td class="n"><span class="num">{{ $fmt($l['price']) }}</span></td>
-                                    <td class="n hide-sm muted"><span class="num">{{ $l['discount'] ? $fmt($l['discount']) : '' }}</span></td>
-                                    <td class="n hide-sm"><span class="num">{{ $fmt($l['net_price']) }}</span></td>
+                                    <td class="n m-m" data-label="{{ $A['col_price'] }}"><span class="num">{{ $fmt($l['price']) }}</span></td>
+                                    <td class="n hide-sm muted m-m" @if ($l['discount']) data-label="{{ $A['col_discount'] }}" @endif>@if ($l['discount'])<span class="num">{{ $fmt($l['discount']) }}</span>@endif</td>
+                                    <td class="n hide-sm m-x"><span class="num">{{ $fmt($l['net_price']) }}</span></td>
                                 @endif
-                                <td>@if ($l['partner_url'])<a class="bon-link" href="{{ $l['partner_url'] }}"><bdi>{{ $l['partner'] }}</bdi></a>@else<bdi>{{ $l['partner'] ?? '—' }}</bdi>@endif @if ($l['partner_code'])<span class="muted small ltr">{{ $l['partner_code'] }}</span>@endif</td>
-                                <td class="n num"><a class="bon-link" href="{{ $l['url'] }}">{{ $l['number'] }}</a>@if (count($codes) > 1) <span class="code ltr small muted">{{ $l['code'] }}</span>@endif</td>
-                                @if ($activity['several'])<td class="hide-sm">{{ $l['branch'] }}</td>@endif
+                                <td class="m-t">@if ($l['partner_url'])<a class="bon-link" href="{{ $l['partner_url'] }}"><bdi>{{ $l['partner'] }}</bdi></a>@else<bdi>{{ $l['partner'] ?? '—' }}</bdi>@endif @if ($l['partner_code'])<span class="muted small ltr">{{ $l['partner_code'] }}</span>@endif</td>
+                                <td class="n num m-a"><a class="bon-link" href="{{ $l['url'] }}">{{ $l['number'] }}</a>@if (count($codes) > 1) <span class="code ltr small muted">{{ $l['code'] }}</span>@endif</td>
+                                @if ($activity['several'])<td class="hide-sm m-m">{{ $l['branch'] }}</td>@endif
                             </tr>
                         @endforeach
                         </tbody>

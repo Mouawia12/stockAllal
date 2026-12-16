@@ -108,16 +108,66 @@
             main { max-width: none; padding: 0; }
             .card { border-color: #bbb; overflow: visible; }
         }
+        .nav-toggle { display: none; }
+        /* telephone et tablette (demande le 16/12/2026) : la barre sur une ligne ; les menus de l'application dans un volet sous
+           elle, ouvert par le bouton ☰, un menu deroulant devenant une section qu'on deplie (au-dela, ils tiennent a cote du titre) */
+        @media (max-width: 900px) {
+            header .in { padding: 6px 10px; gap: 2px; min-height: 54px; }
+            header .app-title { flex: 1; min-width: 0; font-size: 15.5px; margin-inline-end: 0; }
+            header .app-title span, header .app-title { overflow: hidden; text-overflow: ellipsis; }
+            header .tools { gap: 4px; }
+            .nav-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); flex: none; }
+            .nav-toggle[hidden] { display: none; }
+            .nav-toggle svg { width: 22px; height: 22px; }
+            header.nav-open .nav-toggle { background: var(--accent-soft); color: var(--accent); }
+            header nav { display: none; }
+            header.nav-open nav { display: flex; position: absolute; top: 100%; inset-inline: 0; z-index: 6; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px;
+                max-height: calc(100dvh - 70px); overflow-y: auto; padding: 8px 10px 12px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); font-size: 15.5px; }
+            header nav a, header nav summary { padding: 11px 12px; border-radius: 10px; }
+            header nav summary { display: flex; justify-content: space-between; }
+            .nav-drop { position: static; }
+            .nav-drop .drop-menu { position: static; min-width: 0; border: 0; box-shadow: none; padding: 2px 0 6px; padding-inline-start: 14px; background: none; }
+            .nav-drop .drop-menu a { white-space: normal; padding: 10px 12px; }
+        }
         @media (max-width: 700px) {
             .hide-sm { display: none; }
             td, th { padding: 7px 6px; }
-            header .in { flex-wrap: wrap; gap: 4px 6px; }
-            header .app-title { flex: 1; min-width: 0; }
-            /* deuxieme ligne : les menus de l'application ; un menu deroulant prend toute la largeur sous la barre */
-            header nav { order: 5; flex-basis: 100%; }
-            .nav-drop { position: static; }
-            .nav-drop .drop-menu { inset-inline: 8px; min-width: 0; }
-            .nav-drop .drop-menu a { white-space: normal; }
+            main { padding: 14px 12px 40px; }
+            /* un champ en dessous de 16 px fait zoomer l'iPhone a chaque toucher */
+            body :is(input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=date], select, textarea) { font-size: 16px; }
+            /* au doigt : des boutons d'au moins 40 px, des puces et des cases qu'on touche sans viser */
+            main button:not(.link), main .btn { min-height: 40px; }
+            body main .chip { min-height: 36px; }
+            main input[type=checkbox], main input[type=radio] { width: 20px; height: 20px; }
+            .drop-menu a, .drop-menu button { min-height: 42px; }
+
+            /* une liste en lignes de deux etages (table.m-list) : la ligne 1 nomme (m-a puis m-t) et donne le chiffre (m-v) ;
+               la ligne 2 dit le reste, petit (m-m, avec son data-label) ; m-x n'existe pas sur telephone */
+            table.m-list, table.m-list > tbody, table.m-list > tfoot { display: block; }
+            table.m-list > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+            table.m-list > tbody > tr, table.m-list > tfoot > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+            table.m-list > tbody > tr::before { content: ''; order: 5; flex-basis: 100%; height: 0; }
+            table.m-list > * > tr > td { display: block; width: auto; height: auto; min-width: 0; padding: 0; border: 0; background: none; text-align: start; }
+            table.m-list tr.bt { background: hsl(var(--bh) var(--tint-s) var(--tint-l)); border-inline-start: 3px solid hsl(var(--bh) 55% var(--tint-dot-l)); }
+            table.m-list tr.bt > td:first-child { border-inline-start: 0; }
+            /* une ligne de groupe (un jour) : un titre sur toute la largeur */
+            table.m-list > tbody > tr:has(> th[colspan]) { display: block; padding: 0; }
+            table.m-list > tbody > tr > th[colspan] { display: block; width: auto; border-top: 0; }
+            table.m-list .m-a { order: 1; }
+            table.m-list .m-t { order: 2; flex: 1 1 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+            table.m-list .m-v { order: 3; margin-inline-start: auto; font-weight: 700; white-space: nowrap; }
+            table.m-list .m-m, table.m-list .m-m.hide-sm { display: block; order: 6; color: var(--muted); font-size: 13px; }
+            table.m-list .m-m[data-label]::before { content: attr(data-label) " "; }
+            table.m-list .m-m:empty, table.m-list .m-x { display: none; }
+            table.m-list > tbody > tr { position: relative; }
+            table.m-list .m-link::after { content: ''; position: absolute; inset: 0; }
+            table.m-list > tbody > tr :is(a:not(.m-link), button, input, label, summary) { position: relative; z-index: 1; }
+            table.m-list tbody tr:hover { background: none; }
+            table.m-list tr.bt:hover { background: hsl(var(--bh) var(--tint-s) var(--tint-hover-l)); }
+            /* les fenetres (apercu, fiche de stock, bon, detail) : tout l'ecran */
+            body .modal-bg { padding: 0; align-items: stretch; }
+            body .modal-bg > .modal { max-width: none; min-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding: 12px 14px 24px; }
+            body .modal-head { flex-wrap: wrap; row-gap: 8px; }
         }
     </style>
     @stack('head')
@@ -149,7 +199,10 @@
         @else
             <a class="app-title" href="{{ route('home') }}">@include('partials.app-icon', ['name' => 'logo']){{ __('common.app_name') }}</a>
         @endif
-        <nav>
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="app-nav" title="{{ __('common.menu') }}" aria-label="{{ __('common.menu') }}" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav id="app-nav">
             @if ($current === 'dashboard')
                 {{-- la vue d'ensemble, puis un menu deroulant par groupe de rapports, facon Odoo (App\Support\Reports::menuItems) --}}
                 @php
@@ -262,6 +315,25 @@
     // identifiant choisi par la page : une requete POST rejouee est reconnue par le serveur et n'agit qu'une fois
     window.newId = () => (crypto.randomUUID ? crypto.randomUUID()
         : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+
+    // telephone : les menus de l'application dans un volet sous la barre (☰), seulement s'il y en a plus d'un ; ouvert, la
+    // section de la page en cours est depliee ; un toucher ailleurs ou Echap le ferme
+    (() => {
+        const header = document.querySelector('header');
+        const toggle = header?.querySelector('.nav-toggle');
+        const nav = header?.querySelector('#app-nav');
+        if (!toggle || !nav || nav.querySelectorAll(':scope > a, :scope > details').length < 2) return;
+        toggle.hidden = false;
+        const set = open => {
+            header.classList.toggle('nav-open', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) nav.querySelector('details.nav-drop:has(.on)')?.setAttribute('open', '');
+        };
+        toggle.addEventListener('click', e => { e.stopPropagation(); set(!header.classList.contains('nav-open')); });
+        document.addEventListener('click', e => { if (header.classList.contains('nav-open') && !nav.contains(e.target)) set(false); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && header.classList.contains('nav-open')) { set(false); toggle.focus(); } });
+        matchMedia('(max-width: 900px)').addEventListener('change', () => set(false));
+    })();
 
     // menus de la barre du haut (details.drop) : un seul ouvert, un clic ailleurs ou Echap ferme ;
     // ouvert (aussi par sa touche, ex. Alt+B), le clavier est sur l'element choisi, les fleches passent aux autres

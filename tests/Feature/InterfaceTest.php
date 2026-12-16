@@ -224,6 +224,22 @@ class InterfaceTest extends TestCase
         $this->actingAs($admin)->withUnencryptedCookie('locale', 'fr')->get('/stock/item?code=820AC')->assertSee('<kbd>Échap</kbd>', false)->assertSee('Retour');
     }
 
+    public function test_on_a_phone_lists_become_cards_and_the_menus_a_sheet(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        // la barre : le bouton ☰ (le script ne le montre que s'il y a plus d'un menu), les menus dans #app-nav
+        $html = $this->actingAs($admin)->get('/stock?q=boullon')->assertOk()->getContent();
+        $this->assertStringContainsString('class="nav-toggle" aria-expanded="false" aria-controls="app-nav"', $html);
+        $this->assertStringContainsString('<nav id="app-nav">', $html);
+        // la recherche : une carte par article, le code ouvre sa page, l'apercu n'existe pas sur telephone
+        $this->assertStringContainsString('<table class="m-list">', $html);
+        $this->assertMatchesRegularExpression('/<a class="code ltr m-link" href="[^"]+">/', $html);
+        $this->assertMatchesRegularExpression('/<td class="m-v"><span class="qty total/', $html);
+        $this->assertStringContainsString('<td class="m-x"><button type="button" data-code=', $html);
+        $this->assertStringContainsString('data-label="'.e(__('stock.col_branches')).'"', $html);
+    }
+
     public function test_stock_colours_follow_gescomm(): void
     {
         $this->assertSame('zero', StockState::of(0.0));

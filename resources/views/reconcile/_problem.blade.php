@@ -73,10 +73,11 @@
     }
 @endphp
 <tr class="pr" tabindex="0" data-refs="{{ implode(' ', $refs) }}" data-q="{{ $search }}" data-status="{{ $p['status'] ?? '' }}">
-    <td class="num eff">{{ abs($p['effect']) < 0.005 ? '—' : $signed($p['effect']) }}</td>
-    <td class="num nowrap">{{ $date($p['date']) }}</td>
+    {{-- telephone (table.m-list) : le jour et l'effet, puis chaque cote sur sa ligne, nomme --}}
+    <td class="num eff m-v">{{ abs($p['effect']) < 0.005 ? '—' : $signed($p['effect']) }}</td>
+    <td class="num nowrap m-a">{{ $date($p['date']) }}</td>
     @foreach (['a', 'b'] as $s)
-        <td class="refs">
+        <td class="refs m-m" data-label="{{ $s === 'a' ? $nameA : $nameB }}">
             @foreach ($p[$s] as $x)
                 <div>
                     @if (empty($x['payment']))
@@ -99,9 +100,9 @@
             @endif
         </td>
     @endforeach
-    <td class="what small muted hide-sm">{{ $what }}</td>
+    <td class="what small muted hide-sm m-x">{{ $what }}</td>
     @if ($hasStatus)
-        <td>@if (isset($p['status']))<span @class(['pill', 'new' => $p['status'] === 'new'])>{{ $T['status'][$p['status']] }}</span>@endif</td>
+        <td class="m-m">@if (isset($p['status']))<span @class(['pill', 'new' => $p['status'] === 'new'])>{{ $T['status'][$p['status']] }}</span>@endif</td>
     @endif
 </tr>
 <template>

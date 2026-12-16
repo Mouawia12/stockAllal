@@ -4,6 +4,7 @@ return [
     'app_name' => 'Branch Stock',
     'language' => 'Language',
     'apps_launcher' => 'Apps',
+    'menu' => 'Menu',
     'apps' => [
         'dashboard' => 'Dashboard',
         'stock' => 'Stock',

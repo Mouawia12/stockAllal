@@ -145,6 +145,12 @@ For an already deployed server, use the "التحديثات لاحقاً" sectio
   "Fiche de Stock" window of the item. Never bind a bare
   key that types (letters, digits, space) outside the page's own list handling, nor Échap while typing or on a form with unsaved changes
   (`partials/keys` checks both). Avoid browser keys (F5, Ctrl+L / W / T / N, Alt+D / E / F) and keep AltGr free (AZERTY `@ # {`).
+- **Phones and tablets** (asked on 2026-12-16): the shared rules live in `layouts/app`. Up to 900 px the top bar is one row and the
+  app's menus open in a sheet from ☰ (`.nav-toggle`, shown only when there is more than one menu; a report group is a section that unfolds).
+  Up to 700 px: inputs are 16 px (smaller ones make the iPhone zoom), buttons 40 px, chips 36 px, every `.modal` takes the whole screen,
+  and a list never scrolls sideways: give its table `m-list` and each cell a role, `m-a` (number or code) + `m-t` (name) + `m-v` (the
+  figure) on the first line, `m-m` with a `data-label` (small, second line), `m-x` (not on a phone); `m-link` makes the whole card open it.
+  Check every new page at 375 px.
 - **Interface texts:** never hardcode them. Add the key to `lang/ar`, `lang/fr` and `lang/en` with the same `:placeholders`
   (`LocaleTest` fails otherwise). JavaScript gets them through `@json(...)` (build arrays in `@php` first: `@json` splits its argument on commas).
   CSS must work both ways: `text-align: start`, `inset-inline-*`, `margin-inline-*`, never `left` / `right`.

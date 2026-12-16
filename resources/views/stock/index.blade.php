@@ -102,6 +102,8 @@
         .fc-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .fc-bar input { width: 100%; }
         .fc-lines td, .fc-lines th { padding: 6px 7px; }
+        /* la fenetre prend tout l'ecran : la liste defile avec elle, pas dans une boite */
+        .fc-scroll { max-height: none; overflow: visible; border: 0; border-radius: 0; margin-inline: -14px; }
     }
 </style>
 @endpush
@@ -167,7 +169,7 @@
         </div>
         <p class="desig muted"><bdi id="m-desig"></bdi></p>
         <p class="muted small" id="m-merged" hidden></p>
-        <table>
+        <table class="m-list" id="m-table">
             <thead>
             <tr>
                 <th>{{ __('stock.col_branch') }}</th>
@@ -175,11 +177,11 @@
                 <th class="hide-sm">{{ __('stock.col_designation_there') }}</th>
                 <th>{{ __('stock.col_quantity') }}</th>
                 @if ($showSale)
-                    <th title="Pu Detail">{{ __('stock.col_retail') }}</th>
-                    <th title="Prix Vente Gros">{{ __('stock.col_wholesale') }}</th>
+                    <th title="Pu Detail" data-f="price">{{ __('stock.col_retail') }}</th>
+                    <th title="Prix Vente Gros" data-f="price_wholesale">{{ __('stock.col_wholesale') }}</th>
                 @endif
                 @if ($showBuy)
-                    <th class="hide-sm" title="Pu Achat — {{ __('stock.admin_only') }}">{{ __('stock.col_buy') }}</th>
+                    <th class="hide-sm" title="Pu Achat — {{ __('stock.admin_only') }}" data-f="price_buy">{{ __('stock.col_buy') }}</th>
                 @endif
                 <th>{{ __('stock.col_status') }}</th>
             </tr>
@@ -254,11 +256,14 @@
     }
 
     // un prix d'une branche ("price", "price_wholesale", "price_buy"), en evidence s'il differe de la branche de reference
+    // sur telephone, une ligne par branche en deux etages (table.m-list) : chaque prix dit son nom (le titre de sa colonne)
+    const LABEL = Object.fromEntries([...document.querySelectorAll('#m-table thead th[data-f]')].map(th => [th.dataset.f, th.textContent.trim()]));
+    const labelOf = field => esc(LABEL[field] ?? '');
     function priceCell(data, b, r, field, cls) {
         const ref = data.main_prices ? data.main_prices[field] : null;
         const value = r[field] ?? null;
         const differs = !b.ref && ref !== null && ref !== undefined && value !== null && Math.abs(value - ref) >= 0.005;
-        return '<td class="' + (cls || '') + '">' + (differs
+        return '<td class="m-m ' + (cls || '') + '" data-label="' + labelOf(field) + '">' + (differs
             ? '<span class="pill warn num" title="' + esc(t(T.main_price, {price: fmt(ref)})) + '">' + fmt(value) + '</span>'
             : '<span class="num">' + fmt(value) + '</span>') + '</td>';
     }
@@ -281,17 +286,17 @@
             const tr = '<tr class="bt" style="--bh: ' + Number(b.hue) + '">';
             if (!b.rows.length) {
                 const dashes = (data.show_sale ? '<td class="muted">—</td><td class="muted">—</td>' : '') + (data.show_buy ? '<td class="muted hide-sm">—</td>' : '');
-                html.push(tr + '<td>' + name + '</td><td class="muted">—</td><td class="muted hide-sm">' + esc(T.not_found) + '</td>'
-                    + '<td class="muted">—</td>' + dashes + '<td>' + statusCell(b, null) + '</td></tr>');
+                html.push(tr + '<td class="m-t">' + name + '</td><td class="muted m-x">—</td><td class="muted hide-sm m-m">' + esc(T.not_found) + '</td>'
+                    + '<td class="muted m-v">—</td>' + dashes.replaceAll('<td class="muted', '<td class="m-x muted') + '<td class="m-m">' + statusCell(b, null) + '</td></tr>');
                 continue;
             }
             for (const r of b.rows) {
-                html.push(tr + '<td>' + name + '</td>'
-                    + '<td><span class="code ltr">' + esc(r.code) + '</span></td>'
-                    + '<td class="hide-sm"><bdi>' + esc(r.designation) + '</bdi></td>'
-                    + '<td><span class="qty total ' + (r.state || '') + '">' + fmt(r.stock) + '</span></td>'
+                html.push(tr + '<td class="m-t">' + name + '</td>'
+                    + '<td class="m-m"><span class="code ltr">' + esc(r.code) + '</span></td>'
+                    + '<td class="hide-sm m-x"><bdi>' + esc(r.designation) + '</bdi></td>'
+                    + '<td class="m-v"><span class="qty total ' + (r.state || '') + '">' + fmt(r.stock) + '</span></td>'
                     + priceCells(data, b, r)
-                    + '<td>' + statusCell(b, r) + '</td></tr>');
+                    + '<td class="m-m">' + statusCell(b, r) + '</td></tr>');
             }
         }
         mBody.innerHTML = html.join('') || '<tr><td colspan="8" class="muted">' + esc(T.no_branches) + '</td></tr>';

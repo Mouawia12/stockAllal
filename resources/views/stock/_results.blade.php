@@ -31,7 +31,7 @@
             <span class="muted small" id="merge-count">{{ __('stock.merge.pick_hint') }}</span>
         </div>
     @endif
-    <table>
+    <table class="m-list">
         <thead>
         <tr>
             @if ($merge)<th></th>@endif
@@ -57,12 +57,12 @@
         @foreach ($results as $r)
             <tr>
                 @if ($merge)
-                    <td class="pick"><input type="checkbox" name="codes[]" value="{{ $r->code }}" form="merge-form" aria-label="{{ __('stock.merge.pick', ['code' => $r->code]) }}"></td>
+                    <td class="pick m-a"><input type="checkbox" name="codes[]" value="{{ $r->code }}" form="merge-form" aria-label="{{ __('stock.merge.pick', ['code' => $r->code]) }}"></td>
                 @endif
-                <td>
+                <td class="m-a">
                     <span class="codes">
                         {{-- le code ouvre la page de l'article ; "معاينة" garde l'apercu rapide --}}
-                        <a class="code ltr" href="{{ route('stock.item', ['code' => $r->code]) }}">{{ Highlight::html($r->code, $terms) }}</a>
+                        <a @class(['code', 'ltr', 'm-link' => ! $merge]) href="{{ route('stock.item', ['code' => $r->code]) }}">{{ Highlight::html($r->code, $terms) }}</a>
                         @if ($merge && $r->merged)
                             <button type="submit" class="link" form="unmerge-form" name="code" value="{{ $r->code }}" title="{{ __('stock.merge.remove', ['code' => $r->code]) }}">✕</button>
                         @endif
@@ -71,27 +71,27 @@
                         @endforeach
                     </span>
                 </td>
-                <td><bdi>{{ Highlight::html($r->designation, $terms) }}</bdi></td>
+                <td class="m-t"><bdi>{{ Highlight::html($r->designation, $terms) }}</bdi></td>
                 @php($state = App\Support\StockState::of($r->total))
                 {{-- une branche en negatif n'enleve rien au total (StockState::total) : l'infobulle dit combien --}}
                 @php($tip = $state ? __("stock.state.{$state}") : ($r->left_out < 0 ? __('stock.left_out', ['qty' => "\u{2066}".number_format($r->left_out, 2, ',', ' ')."\u{2069}"]) : null))
-                <td><span class="qty total {{ $state }}" @if ($tip) title="{{ $tip }}" @endif>{{ number_format($r->total, 2, ',', ' ') }}</span></td>
+                <td class="m-v"><span class="qty total {{ $state }}" @if ($tip) title="{{ $tip }}" @endif>{{ number_format($r->total, 2, ',', ' ') }}</span></td>
                 @if ($mainBranch)
                     @if ($showSale)
-                        <td>
+                        <td class="m-m" data-label="{{ __('stock.col_retail') }}">
                             <span class="num">{{ $r->price === null ? '—' : number_format($r->price, 2, ',', ' ') }}</span>
                             @if ($r->price_differs)
                                 <span class="pill warn" title="{{ __('stock.price_differs_tip') }}">{{ __('stock.price_differs') }}</span>
                             @endif
                         </td>
-                        <td class="hide-sm"><span class="num">{{ $r->wholesale === null ? '—' : number_format($r->wholesale, 2, ',', ' ') }}</span></td>
+                        <td class="hide-sm m-m" data-label="{{ __('stock.col_wholesale') }}"><span class="num">{{ $r->wholesale === null ? '—' : number_format($r->wholesale, 2, ',', ' ') }}</span></td>
                     @endif
                     @if ($showBuy)
-                        <td class="hide-sm"><span class="num muted">{{ $r->buy === null ? '—' : number_format($r->buy, 2, ',', ' ') }}</span></td>
+                        <td class="hide-sm m-m" data-label="{{ __('stock.col_buy') }}"><span class="num muted">{{ $r->buy === null ? '—' : number_format($r->buy, 2, ',', ' ') }}</span></td>
                     @endif
                 @endif
-                <td class="hide-sm"><span class="pill">{{ $r->branches }} / {{ $branchesTotal }}</span></td>
-                <td><button type="button" data-code="{{ $r->code }}" data-designation="{{ $r->designation }}">{{ __('stock.preview') }}</button></td>
+                <td class="hide-sm m-m" data-label="{{ __('stock.col_branches') }}"><span class="num">{{ $r->branches }} / {{ $branchesTotal }}</span></td>
+                <td class="m-x"><button type="button" data-code="{{ $r->code }}" data-designation="{{ $r->designation }}">{{ __('stock.preview') }}</button></td>
             </tr>
         @endforeach
         </tbody>

@@ -41,7 +41,8 @@
         .scope-menu button { display: flex; justify-content: space-between; gap: 12px; border: 0; background: none; text-align: start; padding: 8px 10px; border-radius: 8px; }
         .scope-menu button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
         @media (max-width: 1000px) { .scope-label { max-width: 130px; } }
-        @media (max-width: 700px) { .scope-label { max-width: 90px; } }
+        /* telephone : la pastille et le nom, sans l'icone (la barre tient sur une ligne) */
+        @media (max-width: 700px) { .scope-label { max-width: 84px; } .scope summary { padding: 5px 8px; gap: 5px; } .scope summary > svg:first-child { display: none; } }
     </style>
     @endonce
 @endif

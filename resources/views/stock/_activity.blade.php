@@ -118,7 +118,7 @@
                 @if ($lines->isEmpty())
                     <p class="muted">{{ $A["none_{$kind}"] }}</p>
                 @else
-                    <table class="act-lines">
+                    <table class="act-lines m-list">
                         <thead>
                         <tr>
                             <th scope="col">{{ $A['col_date'] }}</th>
@@ -136,18 +136,18 @@
                         <tbody>
                         @foreach ($lines as $l)
                             <tr @class(['bt', 'back' => $l['back']]) style="--bh: {{ $l['hue'] }}">
-                                <td class="num">{{ $l['date'] }} <span class="muted small">{{ $l['time'] }}</span></td>
-                                <td class="num"><a class="bon-link" href="{{ $l['url'] }}">{{ $l['number'] }}</a>@if (count($codes) > 1) <span class="code ltr small muted">{{ $l['code'] }}</span>@endif</td>
-                                @if ($activity['several'])<td class="hide-sm">{{ $l['branch'] }}</td>@endif
-                                <td>@if ($l['partner_url'])<a class="bon-link" href="{{ $l['partner_url'] }}"><bdi>{{ $l['partner'] }}</bdi></a>@else<bdi>{{ $l['partner'] ?? '—' }}</bdi>@endif @if ($l['partner_code']) <span class="muted small ltr">{{ $l['partner_code'] }}</span>@endif</td>
-                                <td class="n">
+                                <td class="num m-m">{{ $l['date'] }} <span class="muted small">{{ $l['time'] }}</span></td>
+                                <td class="num m-a"><a class="bon-link" href="{{ $l['url'] }}">{{ $l['number'] }}</a>@if (count($codes) > 1) <span class="code ltr small muted">{{ $l['code'] }}</span>@endif</td>
+                                @if ($activity['several'])<td class="hide-sm m-m">{{ $l['branch'] }}</td>@endif
+                                <td class="m-t">@if ($l['partner_url'])<a class="bon-link" href="{{ $l['partner_url'] }}"><bdi>{{ $l['partner'] }}</bdi></a>@else<bdi>{{ $l['partner'] ?? '—' }}</bdi>@endif @if ($l['partner_code']) <span class="muted small ltr">{{ $l['partner_code'] }}</span>@endif</td>
+                                <td @class(['n', 'm-m' => $money[$kind], 'm-v' => ! $money[$kind]]) @if ($money[$kind]) data-label="{{ $A['col_qty'] }}" @endif>
                                     @if ($l['back'])<span class="pill">{{ $A['return'] }}</span>@endif
                                     <span class="num">{{ $fmt($l['qty']) }}</span>
                                 </td>
                                 @if ($money[$kind])
-                                    <td class="n hide-sm"><span class="num">{{ $fmt($l['price']) }}</span></td>
-                                    <td class="n hide-sm muted"><span class="num">{{ $l['discount'] ? $fmt($l['discount']) : '' }}</span></td>
-                                    <td class="n"><span class="num">{{ $fmt($l['total']) }}</span></td>
+                                    <td class="n hide-sm m-m" data-label="{{ $A['col_price'] }}"><span class="num">{{ $fmt($l['price']) }}</span></td>
+                                    <td class="n hide-sm muted m-m" @if ($l['discount']) data-label="{{ $A['col_discount'] }}" @endif>@if ($l['discount'])<span class="num">{{ $fmt($l['discount']) }}</span>@endif</td>
+                                    <td class="n m-v"><span class="num">{{ $fmt($l['total']) }}</span></td>
                                 @endif
                             </tr>
                         @endforeach

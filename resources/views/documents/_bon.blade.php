@@ -47,7 +47,7 @@
     @if ($lines->isEmpty())
         <p class="muted">{{ $D['no_lines'] }}</p>
     @else
-        <table class="lines">
+        <table class="lines m-list">
             <thead>
             <tr>
                 <th scope="col" class="hide-sm col-pos">#</th>
@@ -65,20 +65,20 @@
             <tbody>
             @foreach ($lines as $l)
                 <tr @class(['back' => $l['back']])>
-                    <td class="hide-sm muted num col-pos">{{ $l['position'] }}</td>
-                    <td><a class="code ltr" href="{{ route('stock.item', ['code' => $l['code']]) }}">{{ $l['code'] }}</a></td>
-                    <td><bdi>{{ $l['designation'] ?? '—' }}</bdi></td>
-                    <td class="n">
+                    <td class="hide-sm muted num col-pos m-x">{{ $l['position'] }}</td>
+                    <td class="m-a"><a class="code ltr" href="{{ route('stock.item', ['code' => $l['code']]) }}">{{ $l['code'] }}</a></td>
+                    <td class="m-t"><bdi>{{ $l['designation'] ?? '—' }}</bdi></td>
+                    <td @class(['n', 'm-m' => $money, 'm-v' => ! $money]) @if ($money) data-label="{{ $D['col_qty'] }}" @endif>
                         @if ($l['back'])<span class="pill">{{ $D['return'] }}</span>@endif
                         <span class="num">{{ $fmt($l['qty']) }}</span>
                     </td>
                     @if ($money)
-                        <td class="n hide-sm"><span class="num">{{ $fmt($l['price']) }}</span></td>
-                        <td class="n hide-sm muted"><span class="num">{{ $l['discount'] ? $fmt($l['discount']) : '' }}</span></td>
-                        <td class="n"><span class="num">{{ $fmt($l['total']) }}</span></td>
+                        <td class="n hide-sm m-m" data-label="{{ $D['col_price'] }}"><span class="num">{{ $fmt($l['price']) }}</span></td>
+                        <td class="n hide-sm muted m-m" @if ($l['discount']) data-label="{{ $D['col_discount'] }}" @endif>@if ($l['discount'])<span class="num">{{ $fmt($l['discount']) }}</span>@endif</td>
+                        <td class="n m-v"><span class="num">{{ $fmt($l['total']) }}</span></td>
                     @endif
                     @if ($seesStock)
-                        <td class="n hide-sm col-stock">@if ($l['stock'] !== null)<span class="qty {{ $l['state'] }}">{{ $fmt($l['stock']) }}</span>@else<span class="muted">—</span>@endif</td>
+                        <td class="n hide-sm col-stock m-m" data-label="{{ $D['col_stock'] }}">@if ($l['stock'] !== null)<span class="qty {{ $l['state'] }}">{{ $fmt($l['stock']) }}</span>@else<span class="muted">—</span>@endif</td>
                     @endif
                 </tr>
             @endforeach

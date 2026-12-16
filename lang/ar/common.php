@@ -5,6 +5,7 @@ return [
     'app_name' => 'مخزون الفروع',
     'language' => 'اللغة',
     'apps_launcher' => 'التطبيقات',
+    'menu' => 'القائمة',
     // une cle par application de config/apps.php
     'apps' => [
         'dashboard' => 'لوحة القيادة',

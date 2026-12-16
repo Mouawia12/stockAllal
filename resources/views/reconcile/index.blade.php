@@ -109,6 +109,13 @@
     .pt tr.pr:focus > td { background: var(--accent-soft); }
     .pt td.refs > div { white-space: nowrap; }
     .pt td.refs .num.muted { font-size: 13px; margin-inline-start: 4px; }
+    @media (max-width: 700px) {
+        /* un probleme par carte : le jour et l'effet, puis chaque cote sur sa ligne (son nom devant) */
+        .pt.m-list td.refs { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0 10px; color: var(--text); font-size: 14px; }
+        .pt.m-list td.refs::before { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+        .pt.m-list td:first-child { padding-inline-start: 0; }
+        .pt.m-list tr.pr:focus > td, .pt.m-list tr.pr:hover > td { background: none; }
+    }
     .pt td.what { min-width: 140px; }
     a.bref { color: var(--text); font-weight: 600; }
     a.bref:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
@@ -593,7 +600,7 @@
                         <p class="gdo small">{{ $do }}</p>
                     @endif
                     <div class="tw">
-                        <table class="pt">
+                        <table class="pt m-list">
                             <thead><tr>
                                 <th>{{ $T['col_effect'] }}</th>
                                 <th>{{ $T['date'] }}</th>

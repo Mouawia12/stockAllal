@@ -143,7 +143,9 @@
     @media (max-width: 700px) {
         .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         .tile .value { font-size: 24px; }
-        .tabs { flex-wrap: nowrap; overflow-x: auto; }
+        /* les rapports du groupe : une bande qu'on fait glisser, l'onglet ouvert visible (script en bas) */
+        .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+        .tabs::-webkit-scrollbar { display: none; }
         table.rep td.item { min-width: 0; }
         /* sur telephone : la pastille de la branche et sa quantite, le nom est dans la fenetre */
         table.rep .else .where bdi { display: none; }
@@ -321,6 +323,8 @@
 
 @push('scripts')
 <script>
+// la bande des rapports (telephone) : l'onglet ouvert dans la vue
+document.querySelector('.tabs a.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
 (() => {
     // fleches d'une ligne a l'autre (depuis la recherche aussi), Entree ouvre l'article ou la fiche, Echap revient a la
     // recherche. L'ecouteur est sur #results : la liste y est remplacee pendant la frappe.

@@ -37,7 +37,7 @@
     @elseif ($groups->isEmpty())
         <p class="empty">{{ $q !== '' ? __('documents.none_search', ['q' => $q]) : $D['none'][$kind] }}</p>
     @else
-        <table class="bons">
+        <table class="bons m-list">
             <thead>
             <tr>
                 <th scope="col">{{ $D['col_bon'] }}</th>
@@ -64,16 +64,16 @@
                 </tr>
                 @foreach ($day['rows'] as $r)
                     <tr @class(['bt' => $several]) @if ($several) style="--bh: {{ $r['hue'] }}" @endif>
-                        <td><a class="bon ltr" href="{{ $r['url'] }}">{{ Highlight::html((string) $r['number'], $terms) }}</a></td>
-                        <td class="num muted hide-sm">{{ $r['time'] }}</td>
-                        @if ($several)<td>{{ $r['branch'] }}</td>@endif
-                        <td>@if ($r['partner_url'])<a class="who" href="{{ $r['partner_url'] }}"><bdi>{{ Highlight::html($r['partner'], $terms) }}</bdi></a>@else<bdi>{{ $r['partner'] !== null ? Highlight::html($r['partner'], $terms) : '—' }}</bdi>@endif @if ($r['partner_code']) <span class="muted small ltr hide-sm">{{ Highlight::html($r['partner_code'], $terms) }}</span>@endif</td>
-                        <td class="n">
+                        <td class="m-a"><a class="bon ltr m-link" href="{{ $r['url'] }}">{{ Highlight::html((string) $r['number'], $terms) }}</a></td>
+                        <td class="num muted hide-sm m-m">{{ $r['time'] }}</td>
+                        @if ($several)<td class="m-m">{{ $r['branch'] }}</td>@endif
+                        <td class="m-t">@if ($r['partner_url'])<a class="who" href="{{ $r['partner_url'] }}"><bdi>{{ Highlight::html($r['partner'], $terms) }}</bdi></a>@else<bdi>{{ $r['partner'] !== null ? Highlight::html($r['partner'], $terms) : '—' }}</bdi>@endif @if ($r['partner_code']) <span class="muted small ltr hide-sm">{{ Highlight::html($r['partner_code'], $terms) }}</span>@endif</td>
+                        <td class="n m-m" data-label="{{ $D['col_lines'] }}">
                             @if ($r['returns'] > 0)<span class="pill" title="{{ trans_choice('documents.return_lines', $r['returns'], ['count' => $r['returns']]) }}">{{ $D['return'] }}</span>@endif
                             <span class="num">{{ $r['lines'] }}</span>
                         </td>
-                        @if ($money)<td class="n"><span class="num">{{ $fmt($r['amount']) }}</span></td>@endif
-                        <td class="hide-sm muted"><bdi>{{ $kind === 'sale' ? $r['served_by'] : $r['payment'] }}</bdi></td>
+                        @if ($money)<td class="n m-v"><span class="num">{{ $fmt($r['amount']) }}</span></td>@endif
+                        <td class="hide-sm muted m-m"><bdi>{{ $kind === 'sale' ? $r['served_by'] : $r['payment'] }}</bdi></td>
                     </tr>
                 @endforeach
                 </tbody>

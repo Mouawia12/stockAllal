@@ -4,6 +4,7 @@ return [
     'app_name' => 'Stock des succursales',
     'language' => 'Langue',
     'apps_launcher' => 'Applications',
+    'menu' => 'Menu',
     'apps' => [
         'dashboard' => 'Tableau de bord',
         'stock' => 'Stock',
